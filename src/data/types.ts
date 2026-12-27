@@ -37,7 +37,7 @@ export interface Ingredient extends SyncMeta {
   /** 期限目安。null＝期限なし */
   shelfLifeDays: number | null;
   /** 単位ごとの可食部の重さ */
-  unitConversions: { unit: string; grams: number }[];
+  unitConversions: UnitWeight[];
   /** 成分表の食品番号 */
   foodCode: string | null;
   substitutes: Substitute[];
@@ -230,19 +230,43 @@ export interface ImageBlob {
   blob: Blob;
 }
 
-/** 成分表（同梱・読み取り専用・同期しない） */
+/** 成分表の1食品。可食部 100g あたり（同梱・読み取り専用・同期しない） */
 export interface Food {
   code: string;
-  group: number;
   name: string;
-  /** 検索用の正規化キー */
-  key: string;
   kcal: number | null;
   protein: number | null;
   fat: number | null;
   carb: number | null;
   fiber: number | null;
   salt: number | null;
+  /** 100ml の重さ。大さじ・小さじの換算に使う。成分表の備考にあるものだけ */
+  gramsPer100ml: number | null;
+}
+
+/** public/foods.json */
+export interface FoodTable {
+  version: string;
+  updated: string;
+  /** all＝全食品、catalog＝カタログの食材に使う分だけ */
+  scope: 'all' | 'catalog';
+  foods: Food[];
+}
+
+export interface UnitWeight {
+  unit: string;
+  /** 食べる部分の重さ */
+  grams: number;
+}
+
+/** 食材と成分表の結びつき */
+export interface FoodLink {
+  code: string | null;
+  units: UnitWeight[];
+  /** 顆粒だしなど。ml やカップで書いてあれば「溶いたあとのスープ」の量なので、粉の重さに換算しない */
+  powder: boolean;
+  /** 水。栄養を 0 として扱う */
+  zero: boolean;
 }
 
 /** 端末ごとの設定（同期しない） */

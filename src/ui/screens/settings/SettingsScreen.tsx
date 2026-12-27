@@ -127,6 +127,9 @@ export function SettingsScreen() {
         </section>
 
         <p className="pt-8 text-center font-label text-muted">Cella Penaria</p>
+        <p className="pt-2 text-center text-sm text-muted">
+          栄養は「日本食品標準成分表（八訂）増補2023年」（文部科学省）から引用
+        </p>
       </div>
     </>
   );

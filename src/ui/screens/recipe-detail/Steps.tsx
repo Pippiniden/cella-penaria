@@ -34,7 +34,7 @@ export function StepList({
               </span>
               <p className="flex-1 text-[1.0625rem] leading-7">
                 {step.text}
-                {step.minutes !== null && <span className="ml-2 text-sm text-muted">{step.minutes}分</span>}
+                {step.minutes !== null && !/\d\s*分/.test(step.text) && <span className="ml-2 text-sm text-muted">{step.minutes}分</span>}
               </p>
             </div>
             {byStep?.get(step.id)?.map((stage) => (

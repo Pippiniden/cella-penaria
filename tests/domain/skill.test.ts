@@ -32,6 +32,24 @@ describe('スキル recipe-science-breakdown', () => {
     });
     expect(draft.unknownTags).toEqual([]);
     expect(findIngredient('鶏もも肉', draft.newIngredients)?.id).toBe('ing-chicken-thigh');
+    // 「代わりの食材」は、この料理だけの代用になる
+    expect(draft.recipe.overrides).toMatchObject([
+      { ingredientId: 'ing-chicken-thigh', rule: 'substitute', substitute: { items: [{ ingredientId: 'ing-chicken-breast' }] } },
+    ]);
+  });
+
+  it('例のレシピ自身が「レシピとして自然に書く」を守っている', () => {
+    const r = parseExchange(examples[1] ?? '');
+    if (!r.ok || r.data.type !== 'recipe') throw new Error('レシピの例を読めない');
+    const { recipe } = r.data;
+    const owners = [recipe, ...recipe.slots.flatMap((s) => s.options)];
+    for (const l of owners.flatMap((o) => o.ingredients)) {
+      expect(l.text.replace(/[(（]\d+(g|ml)[)）]/, ''), l.name).not.toMatch(/[(（]/);
+    }
+    for (const s of owners.flatMap((o) => o.steps)) {
+      if (s.minutes !== null) expect(s.text).toMatch(new RegExp(`(?<!\\d)${s.minutes}(〜\\d+)?分`));
+    }
+    expect(recipe.memo).not.toMatch(/https?:/);
   });
 
   it('タグの表は、初期データのタグ軸（手入力のもの）と同じ', () => {

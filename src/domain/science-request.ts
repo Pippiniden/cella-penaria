@@ -6,16 +6,16 @@ import { baseSteps } from './science';
 
 const SCIENCE_SHAPE = `{
   "conclusion": "要になる工程と理由（1〜2文）",
-  "cautions": ["分量などで気になる点。なければ空"],
+  "cautions": ["分量で実際に直したほうがよい点と、直し方。なければ空"],
   "stages": [
     {
       "title": "工程名",
       "steps": [1],
       "happening": "起きていること（仕組みを2〜3文）",
       "effect": "味・香り・食感・見た目への効果",
-      "ifSkipped": "省く・間違えるとどうなるか",
+      "ifSkipped": "失敗の姿（画面では「失敗例：」に続けて出る）",
       "confidence": "high / medium / low",
-      "confidenceNote": "medium と low はその理由",
+      "confidenceNote": "medium と low は、何によって変わるか",
       "priority": "must / flexible / null",
       "shortcut": "flexible のときの代わりの方法"
     }
@@ -27,8 +27,9 @@ const SCIENCE_SHAPE = `{
 const RULES = `- 目的が変わるところで工程を区切る（目安は5〜8工程）。steps には手順の番号を入れる。番号は下の一覧のとおりで、パーツは別に1から数える
 - 確度は、広く認められた仕組みは high、効果の大きさが条件しだいなら medium、経験則や説が分かれるものは low
 - 不確かな説明は検索で確かめる。確かめられなければ確度を下げる
-- 分量の取り違え（水溶き片栗粉と乾いた片栗粉、大さじとグラム、塩分の重複）があれば cautions に書く
-- スマホで読むので、happening と ifSkipped はそれだけで意味が通る短い文にする`;
+- 分量の取り違え（水溶き片栗粉と乾いた片栗粉、大さじとグラム、塩分の重複）が実際にあれば cautions に書く。点検して問題がなければ書かない
+- スマホで読むので、happening と ifSkipped はそれだけで意味が通る短い文にする
+- 料理の本の文章として書く。調べた経過や研究の紹介（「◯◯を比べた研究では」「測定例は見つからず」）、誰も言っていない誤解の打ち消し（「〜のためではなく」）は書かない`;
 
 /** レシピのうち、今選んでいるパーツまでを含めて依頼文にする */
 export function buildScienceRequest(

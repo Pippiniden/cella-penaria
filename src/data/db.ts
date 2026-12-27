@@ -3,7 +3,6 @@ import { applyMigrations } from './migrations';
 import type {
   Category,
   CookLog,
-  Food,
   ImageBlob,
   ImageMeta,
   Ingredient,
@@ -29,7 +28,6 @@ export class CellaDB extends Dexie {
   imageMeta!: EntityTable<ImageMeta, 'id'>;
   imageBlobs!: EntityTable<ImageBlob, 'id'>;
   thumbBlobs!: EntityTable<ImageBlob, 'id'>;
-  foods!: EntityTable<Food, 'code'>;
   settings!: EntityTable<SettingRow, 'key'>;
 
   constructor(name = 'cella-penaria') {

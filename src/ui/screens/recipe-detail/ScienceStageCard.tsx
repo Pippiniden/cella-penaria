@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ScienceStage, Step } from '../../../data/types';
 import { CONFIDENCE_LABEL, isStageStale, stageRangeLabel } from '../../../domain/science';
 
-// 工程ごとの科学メモ。「起きていること」と「省くと」はいつも出し、残りは開いたときに出す。
+// 工程ごとの科学メモ。「起きていること」と「失敗例」はいつも出し、残りは開いたときに出す。
 // docs/spec.md > 画面仕様 > レシピ詳細
 
 const PRIORITY = {
@@ -37,7 +37,7 @@ export function ScienceStageCard({ stage, steps }: { stage: ScienceStage; steps:
       <p className="pt-1.5">{stage.happening}</p>
       {stage.ifSkipped && (
         <p className="pt-1.5">
-          <span className="text-muted">省くと：</span>
+          <span className="text-muted">失敗例：</span>
           {stage.ifSkipped}
         </p>
       )}

@@ -44,14 +44,15 @@ src/
     migrations.ts スキーマの version 定義と同期の schemaVersion
     seed.ts     初期データ（固定ID・updatedAt=0）
     catalog.ts  食材カタログ（未登録の食材の候補と初期値。固定ID）
+    food-links.ts カタログの食材と成分表の対応、単位の重さ
     repos/      読み書き。updatedAt と deviceId の付与はここだけ。まとめて書くのは commit、取り消しは revert
   sync/         マージ、エクスポート・インポート、Google Drive 同期（フェーズ4）
   media/        画像の縮小・WebP 変換（process-image）、保存と読み出し（images）
   platform/     端末機能（スリープ防止、タイマーの音と振動、共有、クリップボード、ファイル、ストレージ保護）
   config/       数値の初期値
   sw/           Service Worker
-public/         manifest 用アイコン、foods.json（フェーズ5）
-tools/build-foods/ 成分表 Excel → foods.json の変換（フェーズ5）
+public/         manifest 用アイコン、foods.json（成分表）
+tools/build-foods/ 成分表 Excel → foods.json の変換
 tests/          domain・data・sync のテスト
 .claude/skills/recipe-science-breakdown/  レシピの科学分析と、アプリ用 JSON の作り方
 ```
@@ -70,11 +71,12 @@ tests/          domain・data・sync のテスト
 | おすすめ順、並べ替えの種類 | src/domain/ranking、src/ui/screens/recipes | 既定のおすすめ順 | ホームの提案も同じ順 |
 | 質問の選び方、終了条件 | src/domain/questions | 質問の軸選択 | src/ui/screens/question（答えは URL に持つ） |
 | 質問文・タグの初期値 | src/data/seed | 初期データ | 使いながらの変更は設定画面で行う |
-| 検索のヒットの仕方 | src/domain/normalize | 表記揺れの正規化 | foods.json の検索キー（tools/build-foods で再生成） |
+| 検索のヒットの仕方 | src/domain/normalize | 表記揺れの正規化 | 食材・食品・レシピの検索すべてに効く |
 | まとめて追加の区切り方 | src/domain/bulk-parse | 表記揺れの正規化 | 在庫と買い物リストの両方で使う |
 | 人数変更の分量の丸め | src/domain/scaling | 分量の換算 | 栄養計算にも倍率が効く |
-| 栄養の計算方法 | src/domain/nutrition | 栄養計算 | ― |
-| 栄養の表示項目を増やす | tools/build-foods → public/foods.json → src/domain/nutrition → src/ui/screens/recipe-detail | 栄養計算、成分表データ変換仕様 | foods.json の版を上げる |
+| 栄養の計算方法 | src/domain/nutrition | 栄養計算 | tests/domain/nutrition |
+| 食材と成分表の対応、1個・大さじの重さ | src/data/food-links | 栄養計算 | 食材を catalog に足したら、ここにも足す（テストが確かめる） |
+| 栄養の表示項目を増やす | tools/build-foods/parse.mjs → public/foods.json → src/domain/nutrition → src/ui/screens/recipe-detail/NutritionPanel | 栄養計算、成分表データ変換仕様 | src/data/types の Food |
 | 作ったときの在庫の減らし方 | src/domain/deduction、src/ui/components/CookedSheet | 作ったときの在庫減算 | 記録は src/ui/actions/cook。元に戻すの一括取り消し |
 | 材料欄の読み取り（貼り付け、分量の書き方） | src/domain/line-parse | 材料の行の読み取り | tests/domain/amounts |
 | 調理モードで手順に添える材料 | src/domain/step-ingredients | 手順に出てくる食材 | tests/domain/step-ingredients |
@@ -148,5 +150,5 @@ tests/          domain・data・sync のテスト
 2. レシピ：Claude の答えからの取り込み、エディタ、写真、在庫照合、おすすめ順、おまかせ、人数変更、科学メモ、調理モード、「作った」での在庫減算（済み）
 3. 提案：質問による絞り込み、食材から探す、代用ルールと上書き、期限優先の提案、質問とタグの編集（済み）
 4. 同期：Google Drive 連携、論理削除を含むマージ ← 次はここ（Google Cloud のクライアント ID が必要）
-5. 栄養：成分表の変換スクリプト、単位換算、栄養計算
+5. 栄養：成分表の変換スクリプト、単位換算、栄養計算（済み。同梱の成分表はカタログの食材に使う分だけで、Excel を変換し直せば全食品になる）
 6. 以降：レシピテキストの取り込み、バーコード読み取り、スロット間の組み合わせ除外ルールなど

@@ -9,7 +9,7 @@ import { applyScience, buildRecipe, type BuildContext } from '../../src/domain/r
 import { baseSteps, isStageStale, stageRangeLabel, stagesByLastStep } from '../../src/domain/science';
 import { buildRecipeRequest, buildScienceRequest } from '../../src/domain/science-request';
 
-const line = (name: string, text = '') => ({ name, text, amount: null, unit: null, optional: false });
+const line = (name: string, text = '') => ({ name, text, amount: null, unit: null, optional: false, substitute: null });
 const step = (text: string) => ({ text, minutes: null });
 const science = (steps: number[][]): ParsedScience => ({
   conclusion: '要',

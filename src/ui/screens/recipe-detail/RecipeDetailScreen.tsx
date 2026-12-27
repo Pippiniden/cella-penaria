@@ -20,6 +20,7 @@ import { useNotice } from '../../components/Undo';
 import { useCookPlan } from '../../hooks/useCookPlan';
 import { useRecipeBook, type RecipeBook } from '../../hooks/useRecipeBook';
 import { Ingredients } from './Ingredients';
+import { NutritionPanel } from './NutritionPanel';
 import { ScienceSheet } from './ScienceSheet';
 import { StepList } from './Steps';
 
@@ -154,6 +155,8 @@ function Detail({ recipe, book }: { recipe: Recipe; book: RecipeBook }) {
             </div>
           </Field>
         ))}
+
+        <NutritionPanel lines={ingredients.flatMap((g) => g.lines)} servings={recipe.servings} book={book} />
 
         <Section title="材料">
           <Ingredients

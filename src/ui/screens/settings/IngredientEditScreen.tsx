@@ -14,6 +14,7 @@ import { LeaveGuard } from '../../components/Confirm';
 import { ActionBar, Button, Chip, Field, Section, Segmented, TextInput } from '../../components/controls';
 import { EmptyState } from '../../components/EmptyState';
 import { TRACKING_OPTIONS } from '../../components/IngredientPicker';
+import { fromUnitDrafts, NutritionFields, toUnitDrafts } from '../../components/NutritionFields';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { blankSubstitute, SubstituteFields } from '../../components/SubstituteFields';
 import { useNotice } from '../../components/Undo';
@@ -21,7 +22,6 @@ import { useMaster } from '../../hooks/useMaster';
 import { useDraftIngredients } from '../editor/useDraftIngredients';
 
 // 食材マスタの編集。docs/spec.md > 画面仕様 > エディタ（食材マスタ編集）
-// TODO(フェーズ5): 単位換算、成分表の紐づけ
 
 export function IngredientEditScreen() {
   const { id } = useParams();
@@ -47,6 +47,7 @@ function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
   const [draft, setDraft] = useState(initial);
   const [aliases, setAliases] = useState(initial.aliases.join('、'));
   const [days, setDays] = useState(initial.shelfLifeDays?.toString() ?? '');
+  const [units, setUnits] = useState(() => toUnitDrafts(initial.unitConversions));
   const [error, setError] = useState('');
   const set = (patch: Partial<Ingredient>) => setDraft({ ...draft, ...patch });
 
@@ -54,11 +55,12 @@ function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
     ...draft,
     name: draft.name.trim(),
     aliases: splitBulk(aliases),
+    unitConversions: fromUnitDrafts(units),
     substitutes: draft.substitutes.filter((s) => s.items.length > 0),
     shelfLifeDays: draft.tracking === 'expiry' && /^\d+$/.test(days.trim()) ? Number(days) : null,
   };
   const content = (i: Ingredient) =>
-    JSON.stringify([i.name, i.aliases, i.categoryId, i.defaultLocationId, i.tracking, i.shelfLifeDays, i.substitutes]);
+    JSON.stringify([i.name, i.aliases, i.categoryId, i.defaultLocationId, i.tracking, i.shelfLifeDays, i.substitutes, i.foodCode, i.unitConversions]);
 
   const leaving = useRef(false);
   const leave = () => {
@@ -159,6 +161,12 @@ function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
             代用を足す
           </Button>
         </Section>
+        <NutritionFields
+          ingredient={{ ...draft, name: draft.name.trim() }}
+          units={units}
+          onFood={(foodCode) => set({ foodCode })}
+          onUnits={setUnits}
+        />
         {error && (
           <p role="alert" className="pt-3 text-sm text-danger">
             {error}

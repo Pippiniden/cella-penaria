@@ -34,6 +34,8 @@ export interface ParsedLine {
   amount: number | null;
   unit: string | null;
   optional: boolean;
+  /** ないときに代わりに使える食材の名前。この料理だけの代用になる */
+  substitute: string | null;
 }
 
 export interface ParsedStep {
@@ -164,6 +166,7 @@ class Reader {
         amount,
         unit,
         optional: l.optional === true,
+        substitute: this.str(l, 'substitute', '') || null,
       };
     });
   }

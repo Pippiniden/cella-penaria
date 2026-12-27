@@ -85,10 +85,24 @@ export function buildRecipe(parsed: ParsedRecipe, ctx: BuildContext): RecipeDraf
   const newParts: Part[] = [];
   const reusedParts: Part[] = [];
 
-  const line = (l: ParsedLine): IngredientLine => {
-    let ing = findIngredient(l.name, [...ctx.candidates, ...newIngredients.values()]);
-    if (!ing) ing = ctx.createIngredient(l.name);
+  const overrides: Recipe['overrides'] = [];
+  const ingredientOf = (name: string): Ingredient => {
+    const ing = findIngredient(name, [...ctx.candidates, ...newIngredients.values()]) ?? ctx.createIngredient(name);
     if (!ctx.registeredIds.has(ing.id)) newIngredients.set(ing.id, ing);
+    return ing;
+  };
+  const line = (l: ParsedLine): IngredientLine => {
+    const ing = ingredientOf(l.name);
+    if (l.substitute && !overrides.some((o) => o.ingredientId === ing.id)) {
+      const other = ingredientOf(l.substitute);
+      if (other.id !== ing.id) {
+        overrides.push({
+          ingredientId: ing.id,
+          rule: 'substitute',
+          substitute: { id: ctx.newId(), items: [{ ingredientId: other.id, amountText: '' }], note: '' },
+        });
+      }
+    }
     return {
       id: ctx.newId(),
       ingredientId: ing.id,
@@ -157,7 +171,7 @@ export function buildRecipe(parsed: ParsedRecipe, ctx: BuildContext): RecipeDraf
     entries,
     slots: slots.map((x) => x.slot),
     tags: buildTags(parsed.tags, ctx.axes, unknownTags),
-    overrides: [],
+    overrides,
     science: parsed.science && buildScience(parsed.science, steps, ctx.newId, ctx.today),
   };
   return {
