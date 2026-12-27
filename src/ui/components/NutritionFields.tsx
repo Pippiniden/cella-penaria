@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { catalog } from '../../data/catalog';
 import { foodLinks } from '../../data/food-links';
 import type { Food, Ingredient, UnitWeight } from '../../data/types';
-import { searchByName } from '../../domain/normalize';
+import { searchFoods } from '../../domain/food-search';
+import { findIngredient, ingredientNames } from '../../domain/ingredients';
 import { foodLabel, linkOf } from '../../domain/nutrition';
 import { useFoods, type Foods } from '../hooks/useFoods';
 import { Button, Section, TextInput } from './controls';
@@ -131,21 +132,22 @@ function FoodPicker({
   onPick: (f: Food) => void;
 }) {
   const [query, setQuery] = useState(initial);
-  const results = searchByName(query, foods.table.foods, (f) => [foodLabel(f), f.name]).slice(0, MAX_RESULTS);
+  const found = searchFoods(query, foods.index, (word) => {
+    const same = findIngredient(word, catalog);
+    return same ? ingredientNames(same) : [];
+  });
+  const results = found.slice(0, MAX_RESULTS);
   return (
     <Sheet title="成分表の食品を選ぶ" onClose={onClose} tall>
       <TextInput
         type="search"
         aria-label="食品名"
-        placeholder="食品名（だいず、ぶた など）"
+        placeholder="食品名（豚 ロース など）"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {foods.table.scope === 'catalog' && (
-        <p className="pt-2 text-sm text-muted">いまは、よく使う{foods.table.foods.length}食品から選べます。</p>
-      )}
       {results.length === 0 ? (
-        <p className="py-6 text-muted">見つかりません。ひらがなや、短い言葉で試してください。</p>
+        <p className="py-6 text-muted">見つかりません。短い言葉や、ひらがなで試してください。</p>
       ) : (
         <ul className="band mt-3">
           {results.map((f) => (
@@ -155,12 +157,22 @@ function FoodPicker({
                 onClick={() => onPick(f)}
                 className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-2 text-left"
               >
-                <span className="min-w-0">{foodLabel(f)}</span>
+                <span className="min-w-0">
+                  {foodLabel(f)}
+                  {f.aliases.length > 0 && (
+                    <span className="block text-sm text-muted">{f.aliases.join('、')}</span>
+                  )}
+                </span>
                 <span className="shrink-0 text-sm text-muted">100gで{f.kcal ?? '―'}kcal</span>
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {found.length > MAX_RESULTS && (
+        <p className="py-3 text-sm text-muted">
+          ほかに{found.length - MAX_RESULTS}件あります。「豚 ロース」のように言葉を足すと絞れます。
+        </p>
       )}
     </Sheet>
   );

@@ -1,6 +1,5 @@
 // 成分表の Excel → public/foods.json。docs/spec.md > 成分表データ変換仕様
-//   node tools/build-foods/build.mjs                       input/ の Excel から、全食品
-//   node tools/build-foods/build.mjs --catalog             catalog-foods.txt から、カタログの食材に使う分だけ
+//   node tools/build-foods/build.mjs   （input/ に「第2章（データ）」の Excel を1つ置いておく）
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +8,7 @@ import { parseFoods } from './parse.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '../../public/foods.json');
-const KEYS = ['code', 'name', 'kcal', 'protein', 'fat', 'carb', 'fiber', 'salt', 'gramsPer100ml'];
+const KEYS = ['code', 'name', 'aliases', 'kcal', 'protein', 'fat', 'carb', 'fiber', 'salt', 'gramsPer100ml'];
 
 /** ZIP（xlsx）の中のファイルを取り出す */
 function unzip(buf) {
@@ -69,25 +68,14 @@ function fromExcel() {
   const dir = join(here, 'input');
   const files = readdirSync(dir).filter((f) => f.endsWith('.xlsx') && !f.startsWith('~'));
   if (files.length !== 1) throw new Error(`input/ に「第2章（データ）」の Excel を1つだけ置いてください（今は${files.length}個）`);
-  return { scope: 'all', ...parseFoods(readRows(join(dir, files[0]))) };
+  return parseFoods(readRows(join(dir, files[0])));
 }
 
-function fromText() {
-  const foods = readFileSync(join(here, 'catalog-foods.txt'), 'utf8')
-    .trim()
-    .split('\n')
-    .map((line) => {
-      const v = line.split('|');
-      return Object.fromEntries(KEYS.map((k, i) => [k, i < 2 ? v[i] : v[i] === '' ? null : Number(v[i])]));
-    });
-  return { scope: 'catalog', updated: '2026-03-27', foods };
-}
-
-const data = process.argv.includes('--catalog') ? fromText() : fromExcel();
+const data = fromExcel();
 if (data.foods.length < 100) throw new Error(`食品が${data.foods.length}件しかありません`);
 const rows = data.foods.map((f) => `  ${JSON.stringify(f, KEYS)}`).join(',\n');
 writeFileSync(
   out,
-  `{"version":"八訂増補2023","updated":${JSON.stringify(data.updated)},"scope":"${data.scope}","foods":[\n${rows}\n]}\n`,
+  `{"version":"八訂増補2023","updated":${JSON.stringify(data.updated)},"foods":[\n${rows}\n]}\n`,
 );
 console.log(`${data.foods.length}食品（${data.updated}）を public/foods.json に書きました`);

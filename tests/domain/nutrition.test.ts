@@ -3,6 +3,8 @@ import foodsJson from '../../public/foods.json?raw';
 import { catalog } from '../../src/data/catalog';
 import { foodLinks } from '../../src/data/food-links';
 import type { FoodTable } from '../../src/data/types';
+import { indexFoods, searchFoods } from '../../src/domain/food-search';
+import { findIngredient, ingredientNames } from '../../src/domain/ingredients';
 import { calcNutrition, foodLabel, gramsOf, linkOf } from '../../src/domain/nutrition';
 import { ingredient, line } from '../helpers/fixtures';
 
@@ -14,7 +16,7 @@ const grams = (name: string, amount: number, unit: string | null) => {
   const l = link(name);
   return gramsOf(amount, unit, l, foods.get(l.code ?? '')!);
 };
-const linkFor = (id: string) => linkOf(catalog.find((i) => i.id === id)!, catalog, foodLinks);
+const linkFor = (id: string) => linkOf(catalog.find((i) => i.id === id) ?? ingredient(id), catalog, foodLinks);
 const use = (name: string, amount: number | null, unit: string | null) =>
   line(byName.get(name)!.id, { amount, unit });
 
@@ -24,8 +26,7 @@ describe('成分表との対応', () => {
       const l = foodLinks.get(i.id);
       return !l || (!l.zero && !foods.has(l.code ?? ''));
     });
-    // コチュジャンは成分表に近い食品がない
-    expect(none.map((i) => i.name)).toEqual(['コチュジャン']);
+    expect(none.map((i) => i.name)).toEqual([]);
   });
   it('対応表に、カタログにない ID や数でない重さがない', () => {
     const ids = new Set(catalog.map((i) => i.id));
@@ -38,6 +39,30 @@ describe('成分表との対応', () => {
     const changed = { ...mine, foodCode: '11163', unitConversions: [{ unit: 'パック', grams: 200 }] };
     expect(linkOf(changed, catalog, foodLinks)).toMatchObject({ code: '11163', units: [{ unit: 'パック', grams: 200 }] });
     expect(linkOf(ingredient('x', { name: 'なぞの食材' }), catalog, foodLinks).code).toBeNull();
+  });
+});
+
+describe('成分表の食品をさがす', () => {
+  const index = indexFoods(table.foods);
+  const find = (q: string) =>
+    searchFoods(q, index, (w) => {
+      const same = findIngredient(w, catalog);
+      return same ? ingredientNames(same) : [];
+    }).map(foodLabel);
+  it('別名と、漢字の動物名で見つかる', () => {
+    expect(find('長ねぎ')[0]).toBe('根深ねぎ 葉 軟白 生');
+    expect(find('豚ひき肉')[0]).toBe('ぶた ［ひき肉］ 生');
+    // ハムや、赤身だけ・脂身だけより先に、買ってきたままの形
+    expect(find('豚ロース肉')[0]).toMatch(/ロース 脂身つき 生$/);
+    expect(find('鶏もも肉').slice(0, 9).join()).toContain('［若どり・主品目］ もも 皮つき 生');
+    expect(find('人参').join()).toContain('にんじん 根 皮なし 生');
+  });
+  it('空白で区切った言葉をすべて含むものに絞る', () => {
+    const r = find('豚 ロース 生');
+    expect(r.length).toBeGreaterThan(3);
+    expect(r.every((l) => /ぶた/.test(l) && /ロース/.test(l))).toBe(true);
+    expect(find('')).toEqual([]);
+    expect(find('ぜったいにない食品')).toEqual([]);
   });
 });
 
@@ -63,7 +88,7 @@ describe('重さへの換算', () => {
 describe('1人分の栄養', () => {
   it('合計を人数で割り、入れられなかったものは理由を残す', () => {
     const r = calcNutrition(
-      [use('絹ごし豆腐', 400, 'g'), use('醤油', 1, '大さじ'), use('塩', null, null), use('水', 200, 'ml'), use('コチュジャン', 1, '大さじ')],
+      [use('絹ごし豆腐', 400, 'g'), use('醤油', 1, '大さじ'), use('塩', null, null), use('水', 200, 'ml'), line('謎の食材', { amount: 1, unit: '個' })],
       2,
       linkFor,
       foods,

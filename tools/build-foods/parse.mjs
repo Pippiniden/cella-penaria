@@ -29,6 +29,17 @@ export function toDensity(note) {
   return m ? Number(m[1]) : null;
 }
 
+/** 備考の「別名： 長ねぎ」。成分表の名前は独特なので、検索に使う */
+export function toAliases(note) {
+  const m = /別名\s*[:：]([^\n]*)/.exec(String(note ?? ''));
+  return m
+    ? m[1]
+        .split(/[、，,]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+}
+
 /** rows: 1行を { A: '01', B: '01001', … } の形にしたもの（先頭のシート「表全体」） */
 export function parseFoods(rows) {
   const idRow = rows.find((r) => Object.values(r).some((v) => String(v).trim() === 'ENERC_KCAL'));
@@ -59,6 +70,7 @@ export function parseFoods(rows) {
     .map((r) => ({
       code: r[codeCol].trim(),
       name: r[nameCol].replace(/\s+/g, ' ').trim(),
+      aliases: toAliases(r[noteCol]),
       ...Object.fromEntries(Object.entries(columns).map(([key, col]) => [key, toNumber(r[col])])),
       gramsPer100ml: toDensity(r[noteCol]),
     }));

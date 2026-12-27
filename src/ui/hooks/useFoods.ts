@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { Food, FoodTable } from '../../data/types';
+import { indexFoods, type IndexedFood } from '../../domain/food-search';
 
 // 同梱の成分表（public/foods.json）。Service Worker が事前キャッシュするので、圏外でも読める。
 
 export interface Foods {
   table: FoodTable;
   byCode: Map<string, Food>;
+  index: IndexedFood[];
 }
 
 let loading: Promise<Foods> | null = null;
@@ -16,7 +18,7 @@ function load(): Promise<Foods> {
       if (!r.ok) throw new Error(`foods.json: ${r.status}`);
       return r.json() as Promise<FoodTable>;
     })
-    .then((table) => ({ table, byCode: new Map(table.foods.map((f) => [f.code, f])) }))
+    .then((table) => ({ table, byCode: new Map(table.foods.map((f) => [f.code, f])), index: indexFoods(table.foods) }))
     .catch((e: unknown) => {
       loading = null; // 次に開いたときに読み直す
       throw e;

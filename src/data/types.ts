@@ -234,6 +234,8 @@ export interface ImageBlob {
 export interface Food {
   code: string;
   name: string;
+  /** 「根深ねぎ」に対する「長ねぎ」など */
+  aliases: string[];
   kcal: number | null;
   protein: number | null;
   fat: number | null;
@@ -248,8 +250,6 @@ export interface Food {
 export interface FoodTable {
   version: string;
   updated: string;
-  /** all＝全食品、catalog＝カタログの食材に使う分だけ */
-  scope: 'all' | 'catalog';
   foods: Food[];
 }
 

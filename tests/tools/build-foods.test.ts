@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error 変換スクリプトは型のない JavaScript
-import { parseFoods, toDensity, toNumber } from '../../tools/build-foods/parse.mjs';
+import { parseFoods, toAliases, toDensity, toNumber } from '../../tools/build-foods/parse.mjs';
 
 describe('成分表の変換', () => {
   it('微量・推定値・未測定・印つきの値', () => {
@@ -13,6 +13,10 @@ describe('成分表の変換', () => {
     expect(toDensity('試料： 精製油\n(100 g：109mL、100 mL：92g)')).toBe(92);
     expect(toDensity('浸出法： 茶 10 g/90 °C 430 mL、1分')).toBeNull();
   });
+  it('備考から別名を取り出す', () => {
+    expect(toAliases('別名： なんばん、赤とうがらし、たかのつめ\n試料： 辛味種')).toEqual(['なんばん', '赤とうがらし', 'たかのつめ']);
+    expect(toAliases('廃棄部位： へた')).toEqual([]);
+  });
   it('列は成分識別子から探す', () => {
     const rows = [
       { BJ: '更新日：2026年3月27日' },
@@ -24,7 +28,7 @@ describe('成分表の変換', () => {
     expect(parseFoods(rows)).toEqual({
       updated: '2026-03-27',
       foods: [
-        { code: '17007', name: '（しょうゆ類） こいくちしょうゆ', kcal: 76, protein: 7.7, fat: 0, carb: 7.9, fiber: 0, salt: 14.5, gramsPer100ml: null },
+        { code: '17007', name: '（しょうゆ類） こいくちしょうゆ', aliases: [], kcal: 76, protein: 7.7, fat: 0, carb: 7.9, fiber: 0, salt: 14.5, gramsPer100ml: null },
       ],
     });
   });

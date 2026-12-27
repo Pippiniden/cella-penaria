@@ -75,6 +75,7 @@ tests/          domain・data・sync のテスト
 | まとめて追加の区切り方 | src/domain/bulk-parse | 表記揺れの正規化 | 在庫と買い物リストの両方で使う |
 | 人数変更の分量の丸め | src/domain/scaling | 分量の換算 | 栄養計算にも倍率が効く |
 | 栄養の計算方法 | src/domain/nutrition | 栄養計算 | tests/domain/nutrition |
+| 成分表の食品のさがし方 | src/domain/food-search | 成分表の食品の検索 | src/ui/components/NutritionFields |
 | 食材と成分表の対応、1個・大さじの重さ | src/data/food-links | 栄養計算 | 食材を catalog に足したら、ここにも足す（テストが確かめる） |
 | 栄養の表示項目を増やす | tools/build-foods/parse.mjs → public/foods.json → src/domain/nutrition → src/ui/screens/recipe-detail/NutritionPanel | 栄養計算、成分表データ変換仕様 | src/data/types の Food |
 | 作ったときの在庫の減らし方 | src/domain/deduction、src/ui/components/CookedSheet | 作ったときの在庫減算 | 記録は src/ui/actions/cook。元に戻すの一括取り消し |
@@ -150,5 +151,5 @@ tests/          domain・data・sync のテスト
 2. レシピ：Claude の答えからの取り込み、エディタ、写真、在庫照合、おすすめ順、おまかせ、人数変更、科学メモ、調理モード、「作った」での在庫減算（済み）
 3. 提案：質問による絞り込み、食材から探す、代用ルールと上書き、期限優先の提案、質問とタグの編集（済み）
 4. 同期：Google Drive 連携、論理削除を含むマージ ← 次はここ（Google Cloud のクライアント ID が必要）
-5. 栄養：成分表の変換スクリプト、単位換算、栄養計算（済み。同梱の成分表はカタログの食材に使う分だけで、Excel を変換し直せば全食品になる）
+5. 栄養：成分表の変換スクリプト、単位換算、栄養計算（済み。全2,538食品を同梱）
 6. 以降：レシピテキストの取り込み、バーコード読み取り、スロット間の組み合わせ除外ルールなど
