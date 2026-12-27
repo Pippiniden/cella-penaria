@@ -4,6 +4,7 @@
 「在庫 → 提案 → 調理 → 在庫の減算」のループを最少の操作で回せることを最優先にする。
 
 - 仕様: [docs/spec.md](docs/spec.md)（「仕様書の節」はこのファイルの見出し名）
+- レシピの科学分析とアプリ用 JSON の作成: スキル `recipe-science-breakdown`（.claude/skills/）
 - 言語: 画面の文言・コメント・コミットメッセージは日本語
 
 ## コマンド
@@ -32,7 +33,9 @@ src/
   app/          起動・ルーティング・Service Worker の登録・更新通知
   ui/
     screens/    画面ごとに1フォルダ（home, stock, recipes, shopping, settings, …）
-    components/ 共通部品（TabBar, ScreenHeader, EmptyState, …）
+    components/ 共通部品（Sheet, Undo, AddStockSheet, controls, TabBar, …）
+    actions/    画面の操作を domain と data につなぐ（在庫・買い物・レシピの保存）
+    hooks/      データの読み出し（useMaster など）
     theme/      theme.css（Tailwind の設定と色の変数。ダークモード込み）
   domain/       計算すべて。純粋関数のみ（UI・DB・ネットワークを import しない）
   data/
@@ -40,15 +43,17 @@ src/
     db.ts       Dexie の DB
     migrations.ts スキーマの version 定義と同期の schemaVersion
     seed.ts     初期データ（固定ID・updatedAt=0）
-    repos/      読み書き。updatedAt と deviceId の付与はここだけ
-  sync/         Google Drive 同期（フェーズ4）
+    catalog.ts  食材カタログ（未登録の食材の候補と初期値。固定ID）
+    repos/      読み書き。updatedAt と deviceId の付与はここだけ。まとめて書くのは commit、取り消しは revert
+  sync/         マージ、エクスポート・インポート、Google Drive 同期（フェーズ4）
   media/        画像の縮小・WebP 変換（フェーズ2以降）
-  platform/     端末機能（スリープ防止、共有、ストレージ保護）
+  platform/     端末機能（スリープ防止、共有、クリップボード、ファイル、ストレージ保護）
   config/       数値の初期値
   sw/           Service Worker
 public/         manifest 用アイコン、foods.json（フェーズ5）
 tools/build-foods/ 成分表 Excel → foods.json の変換（フェーズ5）
-tests/          domain と data のテスト
+tests/          domain・data・sync のテスト
+.claude/skills/recipe-science-breakdown/  レシピの科学分析と、アプリ用 JSON の作り方
 ```
 
 ## 変えたいこと → 触る場所
@@ -72,6 +77,12 @@ tests/          domain と data のテスト
 | 作ったときの在庫の減らし方 | src/domain/deduction、src/ui/screens/cooked-sheet | 作ったときの在庫減算 | 元に戻すの一括取り消し |
 | 買い物リストの並び | src/domain/shopping-order | 買い物リストの並び | カテゴリの順はデータ側（設定画面） |
 | 保存するデータの項目を増やす・変える | src/data/types → src/data/migrations → 同期の schemaVersion → 該当するエディタ | データ仕様 | 下のルール3 |
+| 食材の候補、期限目安の初期値 | src/data/catalog | 食材カタログ | ID は変えない。登録済みの食材には効かない |
+| 在庫への追加のしかた、よく使う食材 | src/domain/stock-changes | 在庫への追加 | src/ui/actions/stock |
+| 手順ごとの科学メモの見せ方 | src/ui/screens/recipe-detail/ScienceStageCard、src/domain/science | 科学メモ、レシピ詳細 | ― |
+| Claude に渡す依頼文 | src/domain/science-request | 依頼文 | 受け渡し形式 |
+| Claude の答えの形（JSON） | src/domain/exchange → src/domain/recipe-build → SKILL.md → science-request | 受け渡し形式 | 下のルール12、tests/domain/skill |
+| パーツの差し込み方 | src/domain/compose | レシピの組み立て | 科学メモの手順番号 |
 | 初期の保管場所・カテゴリ・タグ | src/data/seed | 初期データ | 既に使っている端末には入らない |
 | 1つの画面の表示・配置・操作 | src/ui/screens/画面名 | 画面仕様の該当画面 | ― |
 | 追加シート、元に戻すバーなど共通部品 | src/ui/components/部品名 | 共通部品 | 全画面に影響 |
@@ -92,20 +103,21 @@ tests/          domain と data のテスト
 
 1. ロジックは src/domain に純粋関数で書く。画面・DB・ネットワークを読み込まない。変更したら tests/domain のテストを追加・更新する
 2. 型の定義は src/data/types.ts だけに置く。画面側で同じ形の型を作り直さない
-3. 保存するデータの形を変えたら、types、migrations（Dexie の version を1つ追加）、`DATA_SCHEMA_VERSION`（1上げる）の3点を同時に変える。既存の version 定義は書き換えない
-4. updatedAt と deviceId は src/data/repos の中だけで設定する（`save` / `softDelete`）。画面や domain から直接書かない（同期の前提が崩れるため）
+3. 保存するデータの形を変えたら、types、migrations（Dexie の version を1つ追加し、初期値の補完を `upgradeRecord` に書く）、`DATA_SCHEMA_VERSION`（1上げる）の3点を同時に変える。既存の version 定義は書き換えない
+4. updatedAt と deviceId は src/data/repos の中だけで設定する（画面からは `commit` を使い、返り値を `useNotice` に渡して元に戻せるようにする）。画面や domain から直接書かない（同期の前提が崩れるため）
 5. 削除は必ず deletedAt による論理削除にする。物理削除は同期の180日掃除だけ。一覧表示では `alive()` で除く
 6. 画像は書き換えない。差し替えは新しいIDで保存する
 7. 数値の初期値は src/config に集め、コードの中に直接書かない
 8. 動きを変えたら、docs/spec.md の該当節も同じ作業の中で更新する
-9. 初期データの ID は固定値にする（端末ごとに投入したものが同期で二重にならないように）
+9. 初期データとカタログの ID は固定値にし、あとから変えない（端末ごとに投入したものが同期で二重にならないように）
 10. 日付は 'YYYY-MM-DD' の文字列で扱い、計算は src/domain/date を使う
 11. IndexedDB では boolean をインデックスにできない。checked などは読み込んでから絞り込む
+12. Claude との受け渡し形式を変えたら、exchange・SKILL.md・science-request を同時に変える。タグ軸の初期値を変えたら SKILL.md のタグの表も直す（どちらも tests/domain/skill が確かめる）。利用者のアカウントに登録されたスキルは別の写しなので、更新が必要なことを伝える
 
 ## 画面づくりの約束
 
 - スマホ縦画面が基本。頻繁に押すものは画面下半分に置き、タップ領域は最小 44×44px
-- 色はテーマの変数（bg / surface / surface-2 / ink / muted / line / accent / danger / warn / ok）だけを使う。直接の色指定はしない
+- 色はテーマの変数（bg / surface / surface-2 / raised / ink / muted / line / accent / danger / warn / ok）だけを使う。直接の色指定はしない
 - 色だけに意味を持たせない（期限は「今日」「3日」などの文字も出す）
 - 確認ダイアログより「元に戻す」を優先する（エディタの未保存確認だけは例外）
 - 空状態は短い説明1行と次の操作のボタン1つだけ
@@ -122,8 +134,10 @@ tests/          domain と data のテスト
 
 ## 開発フェーズ
 
-1. 基盤と在庫：食材マスタ、在庫の2タイプ、食材追加シート、買い物リスト、JSONエクスポート ← 次はここ
-2. レシピ：パーツとレシピのエディタ（スロット込み）、レシピ詳細、在庫照合、「作った」での在庫減算
+1. 基盤と在庫：食材マスタ、在庫の2タイプ、食材追加シート、買い物リスト、JSONエクスポート（済み）
+2. レシピ ← 次はここ
+    - 済み：Claude の答えからの取り込み、レシピ一覧と検索、レシピ詳細（スロットの切り替え、科学メモ）
+    - 残り：パーツとレシピのエディタ、在庫照合、おすすめ順、おまかせ、人数変更、調理モード、写真、「作った」での在庫減算
 3. 提案：質問による絞り込み、代用ルールと上書き、期限優先の提案
 4. 同期：Google Drive 連携、論理削除を含むマージ
 5. 栄養：成分表の変換スクリプト、単位換算、栄養計算

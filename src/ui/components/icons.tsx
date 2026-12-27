@@ -57,3 +57,45 @@ export const IconBack = ({ className }: Props) => (
     <path d="M15 5l-7 7 7 7" />
   </svg>
 );
+
+export const IconClose = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+export const IconPlus = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const IconShare = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M12 15V4M8 7.5L12 3.5l4 4M6 11.5H5v8.5h14v-8.5h-1" />
+  </svg>
+);
+
+export const IconChevron = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+
+export const IconUp = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M12 19V6M6.5 11L12 5.5 17.5 11" />
+  </svg>
+);
+
+export const IconDown = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M12 5v13M6.5 13l5.5 5.5 5.5-5.5" />
+  </svg>
+);
+
+export const IconTrash = ({ className }: Props) => (
+  <svg {...base} className={className}>
+    <path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 10.5v6M13.5 10.5v6" />
+  </svg>
+);

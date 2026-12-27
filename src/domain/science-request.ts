@@ -1,0 +1,79 @@
+import type { IngredientLine, Part, Recipe, Step } from '../data/types';
+import { baseSteps } from './science';
+
+// Claude に貼り付ける依頼文を作る。docs/spec.md > Claude 連携 > 依頼文
+// スキル（recipe-science-breakdown）がなくても答えられるように、形式と注意点を短く含める。
+
+const SCIENCE_SHAPE = `{
+  "conclusion": "要になる工程と理由（1〜2文）",
+  "cautions": ["分量などで気になる点。なければ空"],
+  "stages": [
+    {
+      "title": "工程名",
+      "steps": [1],
+      "happening": "起きていること（仕組みを2〜3文）",
+      "effect": "味・香り・食感・見た目への効果",
+      "ifSkipped": "省く・間違えるとどうなるか",
+      "confidence": "high / medium / low",
+      "confidenceNote": "medium と low はその理由",
+      "priority": "must / flexible / null",
+      "shortcut": "flexible のときの代わりの方法"
+    }
+  ],
+  "orderNote": "入れ替えられない順番と理由",
+  "sources": [{ "title": "検索したときだけ", "url": "https://..." }]
+}`;
+
+const RULES = `- 目的が変わるところで工程を区切る（目安は5〜8工程）。steps には手順の番号を入れる。番号は下の一覧のとおりで、パーツは別に1から数える
+- 確度は、広く認められた仕組みは high、効果の大きさが条件しだいなら medium、経験則や説が分かれるものは low
+- 不確かな説明は検索で確かめる。確かめられなければ確度を下げる
+- 分量の取り違え（水溶き片栗粉と乾いた片栗粉、大さじとグラム、塩分の重複）があれば cautions に書く
+- スマホで読むので、happening と ifSkipped はそれだけで意味が通る短い文にする`;
+
+/** レシピのうち、今選んでいるパーツまでを含めて依頼文にする */
+export function buildScienceRequest(
+  recipe: Recipe,
+  selectedParts: Part[],
+  nameOf: (line: IngredientLine) => string,
+): string {
+  const parts = selectedParts.filter((p) => p.steps.length > 0);
+  const lines = (rows: IngredientLine[]) =>
+    rows.length === 0 ? '（なし）' : rows.map((l) => `- ${nameOf(l)} ${l.displayText}`.trimEnd()).join('\n');
+  const steps = (rows: Step[]) =>
+    rows.map((s, i) => `${i + 1}. ${s.text}${s.minutes === null ? '' : `（${s.minutes}分）`}`).join('\n');
+
+  const example = {
+    format: 'cella-penaria',
+    version: 1,
+    type: 'science',
+    name: recipe.name,
+    science: '（下の形）',
+    parts: parts.map((p) => ({ name: p.name, science: '（下の形）' })),
+  };
+
+  return `recipe-science-breakdown の考え方で、次のレシピの工程を科学的に分析してください。
+答えは Cella Penaria に取り込むので、次の形の JSON を1つのコードブロックで出してください。
+
+${JSON.stringify(example, null, 2)}
+
+（下の形）:
+${SCIENCE_SHAPE}
+
+${RULES}
+
+# ${recipe.name}（${recipe.servings}人分）
+
+## 材料
+${lines(recipe.ingredients)}
+
+## 手順
+${steps(baseSteps(recipe))}
+${parts
+  .map((p) => `\n# パーツ「${p.name}」（${p.kind}）\n\n## 材料\n${lines(p.ingredients)}\n\n## 手順\n${steps(p.steps)}\n`)
+  .join('')}`;
+}
+
+/** レシピごと取り込むときの依頼文。形式はスキルに書いてある */
+export const RECIPE_REQUEST = `recipe-science-breakdown のスキルを使って、次のレシピを Cella Penaria に取り込む JSON（type: "recipe"、科学メモつき）にしてください。
+
+`;

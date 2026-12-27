@@ -8,6 +8,7 @@
   --bg: #f7f4ee;
   --surface: #ffffff;
   --surface-2: #efebe3;
+  --raised: #ffffff;
   --ink: #1f1d1a;
   --muted: #6b665e;
   --line: #e3ddd2;
@@ -27,6 +28,7 @@
     --bg: #1c1b19;
     --surface: #262421;
     --surface-2: #302d29;
+  --raised: #4a453e;
     --ink: #f1ede6;
     --muted: #a39d93;
     --line: #3a3631;
@@ -46,6 +48,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-raised: var(--raised);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
@@ -79,4 +82,60 @@ body {
 }
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 元に戻すバーの位置。シートを開いている間は、入力やボタンに重ならないように上へ出す */
+.notice {
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+body:not(:has(nav)) .notice {
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+body:has([data-fab]) .notice {
+  bottom: calc(9rem + env(safe-area-inset-bottom));
+}
+body:has([data-sheet]) .notice {
+  top: calc(0.75rem + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+/* シートの下端。ホームバーの分だけ空ける */
+.sheet-end {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-panel {
+    animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sheet-backdrop {
+    animation: fade-in 0.2s ease-out;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* スワイプできる行。縦のスクロールだけをブラウザに任せる */
+.swipe-row {
+  touch-action: pan-y;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline-offset: -1px;
+}
+[role='dialog']:focus-visible {
+  outline: none;
 }

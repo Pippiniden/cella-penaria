@@ -58,6 +58,8 @@ export interface StockItem extends SyncMeta {
   level: Level;
   expiresOn: DateStr | null;
   addedOn: DateStr;
+  /** 在庫から外した理由。使い切り | 廃棄。在庫にある間は null */
+  endReason: 'used' | 'discarded' | null;
 }
 
 export interface IngredientLine {
@@ -92,6 +94,45 @@ export interface Slot {
 /** 軸ID → 値ID（複数可） */
 export type Tags = Record<ID, ID[]>;
 
+/** 確度。高＝広く認められている | 中＝効果の大きさは条件しだい | 低＝経験則、または説が分かれる */
+export type Confidence = 'high' | 'medium' | 'low';
+
+/** 科学メモの1工程。目的が同じ手順（1つ以上）をまとめたもの */
+export interface ScienceStage {
+  id: ID;
+  title: string;
+  /** この工程が指す手順。同じレシピ（またはパーツ）の Step.id */
+  stepIds: ID[];
+  /** 起きていること */
+  happening: string;
+  /** 料理への効果 */
+  effect: string;
+  /** 省く・間違えると */
+  ifSkipped: string;
+  confidence: Confidence;
+  /** 確度が中・低の理由 */
+  confidenceNote: string;
+  /** 必ず守る | 簡略化できる | どちらとも言わない */
+  priority: 'must' | 'flexible' | null;
+  /** 簡略化するときの代わりの方法 */
+  shortcut: string;
+  /** 分析したときの手順の指紋。今の手順と違えば「分析が古い」と表示する */
+  basis: string;
+}
+
+/** 手順ごとの「なぜ」。Claude のスキル recipe-science-breakdown の結果を取り込む */
+export interface ScienceNote {
+  /** 料理の要になる工程と、その理由 */
+  conclusion: string;
+  /** 分量などで気になる点 */
+  cautions: string[];
+  stages: ScienceStage[];
+  /** 順番の意味 */
+  orderNote: string;
+  sources: { title: string; url: string }[];
+  importedOn: DateStr;
+}
+
 export interface Part extends SyncMeta {
   /** 'ソース' | 'トッピング' など */
   kind: string;
@@ -99,6 +140,7 @@ export interface Part extends SyncMeta {
   ingredients: IngredientLine[];
   steps: Step[];
   tags: Tags;
+  science: ScienceNote | null;
 }
 
 export interface SubstituteOverride {
@@ -120,6 +162,7 @@ export interface Recipe extends SyncMeta {
   slots: Slot[];
   tags: Tags;
   overrides: SubstituteOverride[];
+  science: ScienceNote | null;
 }
 
 export interface TagValue {
@@ -150,6 +193,8 @@ export interface ShoppingItem extends SyncMeta {
   source: 'manual' | 'recipe' | 'stock';
   sourceRecipeId: ID | null;
   checked: boolean;
+  /** 追加した日時（ms）。並び順に使う */
+  addedAt: number;
 }
 
 export interface CookLog extends SyncMeta {

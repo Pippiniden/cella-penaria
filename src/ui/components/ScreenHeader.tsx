@@ -12,6 +12,14 @@ interface Props {
   right?: ReactNode | null;
 }
 
+export function SettingsLink() {
+  return (
+    <Link to="/settings" className="grid size-11 place-items-center rounded-full text-muted" aria-label="設定">
+      <IconSettings className="size-6" />
+    </Link>
+  );
+}
+
 export function ScreenHeader({ title, back = false, right }: Props) {
   const navigate = useNavigate();
   return (
@@ -30,17 +38,7 @@ export function ScreenHeader({ title, back = false, right }: Props) {
           <span className="w-2" />
         )}
         <h1 className="flex-1 truncate text-lg font-semibold">{title}</h1>
-        {right === undefined ? (
-          <Link
-            to="/settings"
-            className="grid size-11 place-items-center rounded-full text-muted"
-            aria-label="設定"
-          >
-            <IconSettings className="size-6" />
-          </Link>
-        ) : (
-          right
-        )}
+        {right === undefined ? <SettingsLink /> : right}
       </div>
     </header>
   );

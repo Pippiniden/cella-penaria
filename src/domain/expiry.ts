@@ -42,11 +42,11 @@ export function defaultExpiresOn(shelfLifeDays: number | null, today: DateStr): 
   return shelfLifeDays === null ? null : addDays(today, shelfLifeDays);
 }
 
-/** 画面に出す短い文字（「今日」「明日」「3日」「2日前」など） */
+/** 画面に出す短い文字（「今日」「明日」「3日」「2日過ぎ」など） */
 export function expiryLabel(expiresOn: DateStr | null, today: DateStr): string {
   const d = daysLeft(expiresOn, today);
   if (d === null) return '期限なし';
-  if (d < 0) return `${-d}日前`;
+  if (d < 0) return `${-d}日過ぎ`;
   if (d === 0) return '今日';
   if (d === 1) return '明日';
   if (d < 60) return `${d}日`;
