@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { db } from '../../../data/db';
 import { getSetting, setSetting } from '../../../data/repos/settings';
@@ -8,6 +8,7 @@ import { selectedParts } from '../../../domain/combinations';
 import { composeRecipe } from '../../../domain/compose';
 import { judgeIngredient } from '../../../domain/matching';
 import { baseSteps, stagesByLastStep } from '../../../domain/science';
+import { phrases } from '../../../domain/phrases';
 import { addToShopping } from '../../actions/stock';
 import { ActionBar, Button, Chip, Field, Section, Stepper } from '../../components/controls';
 import { CookedSheet } from '../../components/CookedSheet';
@@ -104,7 +105,14 @@ function Detail({ recipe, book }: { recipe: Recipe; book: RecipeBook }) {
             className="-mx-4 mb-4 aspect-[4/3] max-h-80 w-[calc(100%+2rem)] max-w-none object-cover sm:mx-0 sm:w-full sm:rounded-lg"
           />
         )}
-        <h2 className="pb-3 font-label text-[1.75rem] leading-snug font-semibold text-balance">{recipe.name}</h2>
+        <h2 className="pb-3 font-label text-[1.75rem] leading-snug font-semibold text-balance break-keep wrap-anywhere">
+          {phrases(recipe.name).map((p, i) => (
+            <Fragment key={i}>
+              {i > 0 && <wbr />}
+              {p}
+            </Fragment>
+          ))}
+        </h2>
         <div className="flex items-center justify-between gap-3">
           <Stepper label="人数" value={servings} min={1} suffix="人分" onChange={setServings} />
           {recipe.minutes !== null && <span className="text-muted">{recipe.minutes}分</span>}
