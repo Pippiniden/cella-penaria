@@ -1,28 +1,27 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useRef, useState } from 'react';
-import { useBlocker, useNavigate, useParams } from 'react-router';
+import { useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { defaultsForCategory } from '../../../data/catalog';
 import { db } from '../../../data/db';
 import { newId } from '../../../data/repos/base';
 import { commit } from '../../../data/repos/commit';
-import type { Ingredient, TrackingType } from '../../../data/types';
+import type { Ingredient } from '../../../data/types';
 import { splitBulk } from '../../../domain/bulk-parse';
 import { findIngredient, newIngredient } from '../../../domain/ingredients';
 import { toKey } from '../../../domain/normalize';
-import { Button, Chip, Field, Segmented, TextInput } from '../../components/controls';
+import { registrations } from '../../actions/stock';
+import { LeaveGuard } from '../../components/Confirm';
+import { ActionBar, Button, Chip, Field, Section, Segmented, TextInput } from '../../components/controls';
 import { EmptyState } from '../../components/EmptyState';
+import { TRACKING_OPTIONS } from '../../components/IngredientPicker';
 import { ScreenHeader } from '../../components/ScreenHeader';
+import { blankSubstitute, SubstituteFields } from '../../components/SubstituteFields';
 import { useNotice } from '../../components/Undo';
 import { useMaster } from '../../hooks/useMaster';
+import { useDraftIngredients } from '../editor/useDraftIngredients';
 
 // 食材マスタの編集。docs/spec.md > 画面仕様 > エディタ（食材マスタ編集）
-// TODO(フェーズ3): 代用ルール
 // TODO(フェーズ5): 単位換算、成分表の紐づけ
-
-const TRACKING_OPTIONS = [
-  { value: 'expiry', label: '期限で管理' },
-  { value: 'quantity', label: '残量で管理' },
-] as const satisfies readonly { value: TrackingType; label: string }[];
 
 export function IngredientEditScreen() {
   const { id } = useParams();
@@ -42,6 +41,7 @@ export function IngredientEditScreen() {
 
 function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
   const master = useMaster();
+  const others = useDraftIngredients();
   const notice = useNotice();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(initial);
@@ -54,20 +54,13 @@ function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
     ...draft,
     name: draft.name.trim(),
     aliases: splitBulk(aliases),
+    substitutes: draft.substitutes.filter((s) => s.items.length > 0),
     shelfLifeDays: draft.tracking === 'expiry' && /^\d+$/.test(days.trim()) ? Number(days) : null,
   };
   const content = (i: Ingredient) =>
-    JSON.stringify([i.name, i.aliases, i.categoryId, i.defaultLocationId, i.tracking, i.shelfLifeDays]);
+    JSON.stringify([i.name, i.aliases, i.categoryId, i.defaultLocationId, i.tracking, i.shelfLifeDays, i.substitutes]);
 
-  // 未保存で離れようとしたら確認する（エディタだけは元に戻すバーではなく確認を使う）
   const leaving = useRef(false);
-  const blocker = useBlocker(() => !leaving.current && content(next) !== content(initial));
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    if (window.confirm('保存していない変更があります。破棄して戻りますか？')) blocker.proceed();
-    else blocker.reset();
-  }, [blocker]);
-
   const leave = () => {
     leaving.current = true;
     void navigate(-1);
@@ -80,7 +73,10 @@ function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
       master.ingredients.filter((i) => i.id !== next.id),
     );
     if (same) return setError(`「${same.name}」に同じ名前か別名があります`);
-    const undo = await commit(db, [{ store: 'ingredients', put: next }]);
+    const undo = await commit(db, [
+      ...(await registrations(others.pick(next.substitutes.flatMap((s) => s.items.map((i) => i.ingredientId))))),
+      { store: 'ingredients', put: next },
+    ]);
     notice({ message: `${next.name}を保存しました`, undo });
     leave();
   };
@@ -88,7 +84,7 @@ function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
   return (
     <>
       <ScreenHeader title={isNew ? '新しい食材' : initial.name} back right={null} />
-      <div className="mx-auto max-w-xl px-4 pb-10">
+      <div className="mx-auto max-w-xl px-4 pb-28">
         <Field label="名前">
           <TextInput aria-label="名前" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>
@@ -140,18 +136,38 @@ function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
             ))}
           </div>
         </Field>
+        <Section title="ないときの代用">
+          <p className="pb-2 text-muted">
+            在庫にないとき、レシピの画面で提案します。「{draft.name || 'この食材'}の代わりに使えるもの」を入れてください。
+          </p>
+          <div className="space-y-3">
+            {draft.substitutes.map((s) => (
+              <SubstituteFields
+                key={s.id}
+                value={s}
+                nameOf={others.nameOf}
+                onAddIngredient={others.add}
+                onChange={(v) => set({ substitutes: draft.substitutes.map((x) => (x.id === v.id ? v : x)) })}
+                onRemove={() => set({ substitutes: draft.substitutes.filter((x) => x.id !== s.id) })}
+              />
+            ))}
+          </div>
+          <Button
+            className="mt-3 w-full"
+            onClick={() => set({ substitutes: [...draft.substitutes, blankSubstitute()] })}
+          >
+            代用を足す
+          </Button>
+        </Section>
         {error && (
-          <p role="alert" className="px-1 pb-2 text-sm text-danger">
+          <p role="alert" className="pt-3 text-sm text-danger">
             {error}
           </p>
         )}
-        <Button variant="primary" className="mt-2 w-full" onClick={() => void save()}>
-          保存
-        </Button>
         {!isNew && (
           <Button
             variant="danger"
-            className="mt-2 w-full"
+            className="mt-6 w-full"
             onClick={async () => {
               const undo = await commit(db, [{ store: 'ingredients', remove: initial.id }]);
               notice({ message: `${initial.name}を消しました`, undo });
@@ -162,6 +178,12 @@ function Editor({ initial, isNew }: { initial: Ingredient; isNew: boolean }) {
           </Button>
         )}
       </div>
+      <ActionBar>
+        <Button variant="primary" className="flex-1" onClick={() => void save()}>
+          保存
+        </Button>
+      </ActionBar>
+      <LeaveGuard dirty={() => !leaving.current && content(next) !== content(initial)} />
     </>
   );
 }

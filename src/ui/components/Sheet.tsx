@@ -65,7 +65,7 @@ export function Sheet({ title, onClose, onBack, footer, tall = false, children }
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`sheet-panel relative flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-2xl bg-bg outline-none ${tall ? 'h-[88dvh]' : ''}`}
+        className={`sheet-panel relative flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-[14px] bg-bg outline-none ${tall ? 'h-[88dvh]' : ''}`}
       >
         <div className="flex h-14 shrink-0 items-center gap-1 px-2">
           {onBack ? (
@@ -75,7 +75,7 @@ export function Sheet({ title, onClose, onBack, footer, tall = false, children }
           ) : (
             <span className="w-2" />
           )}
-          <h2 className="flex-1 truncate font-semibold">{title}</h2>
+          <h2 className="flex-1 truncate font-label text-xl font-semibold">{title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -85,7 +85,7 @@ export function Sheet({ title, onClose, onBack, footer, tall = false, children }
             <IconClose className="size-6" />
           </button>
         </div>
-        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 ${footer ? 'pb-4' : 'sheet-end'}`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-0.5 ${footer ? 'pb-4' : 'sheet-end'}`}>
           {children}
         </div>
         {footer && <div className="sheet-end shrink-0 border-t border-line px-4 pt-3">{footer}</div>}

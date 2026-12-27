@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { ingredientNames } from '../../../domain/ingredients';
 import { searchByName } from '../../../domain/normalize';
-import { TextInput } from '../../components/controls';
+import { GroupTitle, TextInput } from '../../components/controls';
 import { EmptyState } from '../../components/EmptyState';
 import { IconPlus } from '../../components/icons';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -47,19 +47,19 @@ export function IngredientsScreen() {
           <EmptyState message="在庫や買い物リストに入れた食材が、ここに並びます" />
         )}
         {groups.map((g) => (
-          <section key={g.id} className="mt-3">
-            <h2 className="px-1 pb-1 text-xs text-muted">{g.name}</h2>
-            <ul className="divide-y divide-line overflow-hidden rounded-xl bg-surface">
+          <section key={g.id}>
+            <GroupTitle>{g.name}</GroupTitle>
+            <ul className="band">
               {g.rows
                 .sort((a, b) => a.name.localeCompare(b.name, 'ja'))
                 .map((i) => (
                   <li key={i.id}>
                     <Link
                       to={`/settings/ingredients/${i.id}`}
-                      className="flex min-h-12 items-center justify-between gap-3 px-4"
+                      className="flex min-h-13 items-center justify-between gap-3 px-4"
                     >
                       <span>{i.name}</span>
-                      <span className="text-xs text-muted">
+                      <span className="text-sm text-muted">
                         {i.tracking === 'quantity' ? '残量' : i.shelfLifeDays === null ? '期限なし' : `${i.shelfLifeDays}日`}
                       </span>
                     </Link>

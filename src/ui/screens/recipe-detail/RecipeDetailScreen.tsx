@@ -1,43 +1,35 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { db } from '../../../data/db';
-import { alive } from '../../../data/repos/base';
-import { commit } from '../../../data/repos/commit';
 import { getSetting, setSetting } from '../../../data/repos/settings';
-import type { IngredientLine, Part, Recipe, ScienceNote, Step } from '../../../data/types';
-import { composeRecipe, defaultSelection, type Selection, type StepBlock } from '../../../domain/compose';
+import type { ID, Recipe, ScienceNote, Step } from '../../../data/types';
+import { selectedParts } from '../../../domain/combinations';
+import { composeRecipe } from '../../../domain/compose';
+import { judgeIngredient } from '../../../domain/matching';
 import { baseSteps, stagesByLastStep } from '../../../domain/science';
-import { Button, Chip, Field } from '../../components/controls';
+import { addToShopping } from '../../actions/stock';
+import { ActionBar, Button, Chip, Field, Section, Stepper } from '../../components/controls';
+import { CookedSheet } from '../../components/CookedSheet';
 import { EmptyState } from '../../components/EmptyState';
-import { IconTrash } from '../../components/icons';
+import { IconEdit, IconPot } from '../../components/icons';
+import { Photo } from '../../components/Photo';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { useNotice } from '../../components/Undo';
+import { useCookPlan } from '../../hooks/useCookPlan';
+import { useRecipeBook, type RecipeBook } from '../../hooks/useRecipeBook';
+import { Ingredients } from './Ingredients';
 import { ScienceSheet } from './ScienceSheet';
-import { ScienceStageCard } from './ScienceStageCard';
+import { StepList } from './Steps';
 
 // レシピ詳細。docs/spec.md > 画面仕様 > レシピ詳細
-// TODO(フェーズ2): 写真、前回の調理メモ、人数変更、在庫の照合、調理モード、「作った」、編集
 
 export function RecipeDetailScreen() {
   const { id = '' } = useParams();
-  const data = useLiveQuery(async () => {
-    const [recipe, parts, ingredients, showScience] = await Promise.all([
-      db.recipes.get(id),
-      db.parts.toArray(),
-      db.ingredients.toArray(),
-      getSetting<boolean>(db, 'showScience'),
-    ]);
-    return {
-      recipe: recipe && recipe.deletedAt === null ? recipe : null,
-      parts: alive(parts),
-      names: new Map(ingredients.map((i) => [i.id, i.name])),
-      showScience: showScience ?? true,
-    };
-  }, [id]);
-
-  if (!data) return <ScreenHeader title="" back right={null} />;
-  if (!data.recipe) {
+  const book = useRecipeBook();
+  if (!book) return <ScreenHeader title="" back right={null} />;
+  const recipe = book.recipes.find((r) => r.id === id);
+  if (!recipe) {
     return (
       <>
         <ScreenHeader title="レシピ" back right={null} />
@@ -45,79 +37,109 @@ export function RecipeDetailScreen() {
       </>
     );
   }
-  return <Detail key={data.recipe.id} {...data} recipe={data.recipe} />;
+  return <Detail key={recipe.id} recipe={recipe} book={book} />;
 }
 
-function Detail({
-  recipe,
-  parts,
-  names,
-  showScience,
-}: {
-  recipe: Recipe;
-  parts: Part[];
-  names: Map<string, string>;
-  showScience: boolean;
-}) {
+function Detail({ recipe, book }: { recipe: Recipe; book: RecipeBook }) {
   const navigate = useNavigate();
   const notice = useNotice();
-  const [selection, setSelection] = useState<Selection>(() => defaultSelection(recipe));
+  const { selection, servings, k, select, setServings } = useCookPlan(recipe, book);
+  const showScience = useLiveQuery(async () => (await getSetting<boolean>(db, 'showScience')) ?? true, [], true);
   const [asking, setAsking] = useState(false);
+  const [cooked, setCooked] = useState(false);
 
-  const partById = new Map(parts.map((p) => [p.id, p]));
-  const { ingredients, blocks } = composeRecipe(recipe, partById, selection);
-  const selectedParts = recipe.slots.flatMap((s) => partById.get(selection[s.id] ?? '') ?? []);
-  const nameOf = (l: IngredientLine) => names.get(l.ingredientId) ?? '（不明な食材）';
+  const { ingredients, blocks } = composeRecipe(recipe, book.parts, selection);
+  const chosen = selectedParts(recipe, book.parts, selection);
   const steps = baseSteps(recipe);
-  const cautions = [recipe, ...selectedParts].flatMap((x) => x.science?.cautions ?? []);
-  const analyzed = [recipe, ...selectedParts].filter((x) => x.science !== null);
+  const owners = [recipe, ...chosen];
+  const cautions = owners.flatMap((x) => x.science?.cautions ?? []);
+  const hasScience = owners.some((x) => x.science !== null);
+  const lastNote = book.logs
+    .filter((l) => l.recipeId === recipe.id && l.note !== '')
+    .sort((a, b) => b.cookedOn.localeCompare(a.cookedOn) || b.updatedAt - a.updatedAt)[0];
+
+  /** そのパーツの材料が足りないか（チップを点線にする） */
+  const lacks = (partId: ID) =>
+    book.parts
+      .get(partId)
+      ?.ingredients.some((l) => judgeIngredient(l, recipe, book.kitchen).state === 'missing') ?? false;
+
+  const shop = async (ids: ID[]) => {
+    const entries = ids.flatMap((id) => {
+      const ingredient = book.ingredients.get(id);
+      return ingredient ? [{ ingredient }] : [];
+    });
+    const { undo, added } = await addToShopping(entries, 'recipe', recipe.id);
+    const name = entries[0]?.ingredient.name ?? '';
+    notice({
+      message:
+        added === 0
+          ? 'もう買い物リストにあります'
+          : `${added === 1 ? name : `${added}品`}を買い物リストに追加しました`,
+      undo,
+    });
+  };
 
   return (
     <>
       <ScreenHeader
-        title={recipe.name}
+        title=""
         back
         right={
-          <button
-            type="button"
-            aria-label="このレシピを消す"
-            className="grid size-11 place-items-center text-muted"
-            onClick={async () => {
-              const undo = await commit(db, [{ store: 'recipes', remove: recipe.id }]);
-              notice({ message: `${recipe.name}を消しました`, undo });
-              void navigate('/recipes', { replace: true });
-            }}
+          <Link
+            to={`/edit/recipe/${recipe.id}`}
+            aria-label="編集"
+            className="grid size-11 place-items-center text-accent"
           >
-            <IconTrash className="size-6" />
-          </button>
+            <IconEdit className="size-6" />
+          </Link>
         }
       />
-      <div className="mx-auto max-w-xl px-4 pb-10">
-        <p className="px-1 text-sm text-muted">
-          {recipe.servings}人分{recipe.minutes === null ? '' : `・${recipe.minutes}分`}
-        </p>
-        {recipe.memo && <p className="px-1 pt-2 text-sm break-words whitespace-pre-wrap">{recipe.memo}</p>}
+      <div className="mx-auto max-w-xl px-4 pb-28">
+        {recipe.imageId && (
+          <Photo
+            id={recipe.imageId}
+            kind="full"
+            alt={recipe.name}
+            className="-mx-4 mb-4 aspect-[4/3] max-h-80 w-[calc(100%+2rem)] max-w-none object-cover sm:mx-0 sm:w-full sm:rounded-lg"
+          />
+        )}
+        <h2 className="pb-3 font-label text-[1.75rem] leading-snug font-semibold text-balance">{recipe.name}</h2>
+        <div className="flex items-center justify-between gap-3">
+          <Stepper label="人数" value={servings} min={1} suffix="人分" onChange={setServings} />
+          {recipe.minutes !== null && <span className="text-muted">{recipe.minutes}分</span>}
+        </div>
+        {lastNote && (
+          <p className="mt-3 rounded-lg bg-surface-2 px-4 py-3">
+            <span className="block text-sm text-muted">
+              前に作ったときのメモ（{Number(lastNote.cookedOn.slice(5, 7))}月{Number(lastNote.cookedOn.slice(8))}日）
+            </span>
+            {lastNote.note}
+          </p>
+        )}
+        {recipe.memo && <p className="pt-3 leading-relaxed break-words whitespace-pre-wrap">{recipe.memo}</p>}
 
         {recipe.slots.map((slot) => (
           <Field key={slot.id} label={slot.name} group>
             <div className="flex flex-wrap gap-x-1.5">
               {slot.optionPartIds.map((pid) => {
-                const part = partById.get(pid);
-                return part ? (
+                const part = book.parts.get(pid);
+                if (!part) return null;
+                const lacking = lacks(pid);
+                return (
                   <Chip
                     key={pid}
                     selected={selection[slot.id] === pid}
-                    onClick={() => setSelection({ ...selection, [slot.id]: pid })}
+                    dashed={lacking}
+                    label={lacking ? `${part.name}（足りない材料がある）` : undefined}
+                    onClick={() => select(slot.id, pid)}
                   >
                     {part.name}
                   </Chip>
-                ) : null;
+                );
               })}
               {slot.allowNone && (
-                <Chip
-                  selected={(selection[slot.id] ?? null) === null}
-                  onClick={() => setSelection({ ...selection, [slot.id]: null })}
-                >
+                <Chip selected={(selection[slot.id] ?? null) === null} onClick={() => select(slot.id, null)}>
                   なし
                 </Chip>
               )}
@@ -125,118 +147,95 @@ function Detail({
           </Field>
         ))}
 
-        <h2 className="px-1 pt-5 pb-2 font-semibold">材料</h2>
-        <div className="overflow-hidden rounded-xl bg-surface">
-          {ingredients.map((g) => (
-            <section key={g.key}>
-              {g.heading && <h3 className="bg-surface-2 px-4 py-1.5 text-sm font-semibold">{g.heading}</h3>}
-              <ul className="divide-y divide-line">
-                {g.lines.map((l) => (
-                  <li key={l.id} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2">
-                    <span>
-                      {nameOf(l)}
-                      {l.optional && <span className="ml-1.5 text-xs text-muted">なくてもよい</span>}
-                    </span>
-                    <span className="shrink-0 text-right text-muted">{l.displayText}</span>
-                  </li>
+        <Section title="材料">
+          <Ingredients
+            recipe={recipe}
+            groups={ingredients}
+            k={k}
+            kitchen={book.kitchen}
+            nameOf={book.nameOf}
+            onShop={(ids) => void shop(ids)}
+          />
+          {cautions.length > 0 && (
+            <div className="mt-3 rounded-lg bg-warn-bg px-4 py-3 text-warn">
+              <p className="font-semibold">分量で気になる点</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-[0.9375rem]">
+                {cautions.map((c, i) => (
+                  <li key={i}>{c}</li>
                 ))}
               </ul>
-            </section>
-          ))}
-        </div>
-        {cautions.length > 0 && (
-          <div className="mt-2 rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn">
-            <p className="font-semibold">分量で気になる点</p>
-            <ul className="mt-1 list-disc space-y-1 pl-5">
-              {cautions.map((c, i) => (
-                <li key={i}>{c}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between pt-5 pb-1">
-          <h2 className="px-1 font-semibold">手順</h2>
-          {analyzed.length > 0 && (
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-5 accent-accent"
-                checked={showScience}
-                onChange={(e) => void setSetting(db, 'showScience', e.target.checked)}
-              />
-              なぜ？を表示
-            </label>
+            </div>
           )}
-        </div>
-        {showScience && recipe.science?.conclusion && (
-          <p className="mb-4 rounded-xl border border-line px-4 py-3 text-sm leading-relaxed">
-            {recipe.science.conclusion}
-          </p>
-        )}
-        {blocks.map((b) => (
-          <StepList
-            key={b.key}
-            block={b}
-            note={showScience ? (b.part ? b.part.science : recipe.science) : null}
-            ownerSteps={b.part ? b.part.steps : steps}
-          />
-        ))}
-        {showScience && recipe.science && <Summary note={recipe.science} steps={steps} />}
+        </Section>
 
-        <Button className="mt-6 w-full" onClick={() => setAsking(true)}>
-          {analyzed.length > 0 ? '科学メモを付け直す' : '「なぜ？」を Claude に聞く'}
-        </Button>
+        <Section
+          title="手順"
+          action={
+            hasScience && (
+              <label className="flex min-h-11 items-center gap-2 text-[0.9375rem]">
+                <input
+                  type="checkbox"
+                  className="size-5 accent-accent"
+                  checked={showScience}
+                  onChange={(e) => void setSetting(db, 'showScience', e.target.checked)}
+                />
+                なぜ？を表示
+              </label>
+            )
+          }
+        >
+          {showScience && recipe.science?.conclusion && (
+            <p className="mb-5 leading-relaxed text-muted">{recipe.science.conclusion}</p>
+          )}
+          {blocks.map((b) => (
+            <StepList
+              key={b.key}
+              block={b}
+              note={showScience ? (b.part ? b.part.science : recipe.science) : null}
+              ownerSteps={b.part ? b.part.steps : steps}
+            />
+          ))}
+          {showScience && recipe.science && <Summary note={recipe.science} steps={steps} />}
+          <Button variant="plain" className="mt-2 w-full" onClick={() => setAsking(true)}>
+            {hasScience ? '「なぜ？」を Claude に聞き直す' : '「なぜ？」を Claude に聞く'}
+          </Button>
+        </Section>
       </div>
+
+      <ActionBar>
+        <Button className="flex-1" onClick={() => setCooked(true)}>
+          作った
+        </Button>
+        <Button
+          variant="primary"
+          className="flex-[1.6]"
+          onClick={() => void navigate(`/cook/${recipe.id}`, { state: { selection, servings } })}
+        >
+          <IconPot className="size-5" />
+          料理を始める
+        </Button>
+      </ActionBar>
+
       {asking && (
         <ScienceSheet
           recipe={recipe}
-          selectedParts={selectedParts}
-          allParts={parts.filter((p) => recipe.slots.some((s) => s.optionPartIds.includes(p.id)))}
-          nameOf={nameOf}
+          selectedParts={chosen}
+          allParts={recipe.slots.flatMap((s) => s.optionPartIds.flatMap((pid) => book.parts.get(pid) ?? []))}
+          nameOf={(l) => book.nameOf(l.ingredientId)}
           onClose={() => setAsking(false)}
         />
       )}
-    </>
-  );
-}
-
-function StepList({
-  block,
-  note,
-  ownerSteps,
-}: {
-  block: StepBlock;
-  note: ScienceNote | null;
-  ownerSteps: Step[];
-}) {
-  const byStep = note ? stagesByLastStep(note, ownerSteps).byStep : null;
-  return (
-    <section className={block.part ? 'my-4 border-l-2 border-accent pl-3' : ''}>
-      {block.part && (
-        <h3 className="pb-2 text-sm font-semibold">
-          {block.slot?.name}：{block.part.name}
-        </h3>
+      {cooked && (
+        <CookedSheet
+          recipe={recipe}
+          selection={selection}
+          servings={servings}
+          book={book}
+          onClose={() => setCooked(false)}
+          onDone={() => setCooked(false)}
+        />
       )}
-      <ol className="space-y-3 pb-3">
-        {block.steps.map(({ step, no }) => (
-          <li key={step.id} className="space-y-2">
-            <div className="flex gap-3">
-              <span className="w-6 shrink-0 text-right font-semibold text-accent tabular-nums">{no}</span>
-              <p className="flex-1 leading-relaxed">
-                {step.text}
-                {step.minutes !== null && <span className="ml-2 text-sm text-muted">{step.minutes}分</span>}
-              </p>
-            </div>
-            {byStep?.get(step.id)?.map((stage) => (
-              <div key={stage.id} className="ml-9">
-                <ScienceStageCard stage={stage} steps={ownerSteps} />
-              </div>
-            ))}
-          </li>
-        ))}
-      </ol>
-    </section>
+    </>
   );
 }
 
@@ -244,7 +243,7 @@ function Summary({ note, steps }: { note: ScienceNote; steps: Step[] }) {
   const { orphans } = stagesByLastStep(note, steps);
   if (!note.orderNote && note.sources.length === 0 && orphans.length === 0) return null;
   return (
-    <section className="mt-2 space-y-3 rounded-xl border border-line px-4 py-3 text-sm leading-relaxed">
+    <section className="mt-2 space-y-3 border-t border-line pt-4 text-[0.9375rem] leading-relaxed">
       {note.orderNote && (
         <div>
           <h3 className="font-semibold">順番の意味</h3>

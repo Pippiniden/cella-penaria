@@ -22,7 +22,7 @@ npm run preview    # ビルド結果の確認（Service Worker も動く）
 
 ## 技術スタック
 
-TypeScript / Vite / React / Tailwind CSS v4 / Dexie.js（IndexedDB）/ vite-plugin-pwa（injectManifest）/ react-router（ハッシュ方式）/ Vitest
+TypeScript / Vite / React / Tailwind CSS v4 / Dexie.js（IndexedDB）/ vite-plugin-pwa（injectManifest）/ react-router（ハッシュ方式）/ dnd-kit（並べ替え）/ @fontsource/klee-one（見出しの書体）/ @jsquash/webp（WebP 変換の予備）/ Vitest
 
 ## 構成
 
@@ -32,10 +32,10 @@ TypeScript / Vite / React / Tailwind CSS v4 / Dexie.js（IndexedDB）/ vite-plug
 src/
   app/          起動・ルーティング・Service Worker の登録・更新通知
   ui/
-    screens/    画面ごとに1フォルダ（home, stock, recipes, shopping, settings, …）
-    components/ 共通部品（Sheet, Undo, AddStockSheet, controls, TabBar, …）
-    actions/    画面の操作を domain と data につなぐ（在庫・買い物・レシピの保存）
-    hooks/      データの読み出し（useMaster など）
+    screens/    画面ごとに1フォルダ（home, stock, recipes, recipe-detail, cook, question, editor, shopping, settings）
+    components/ 共通部品（controls, Sheet, Undo, ScreenHeader, Fab, TabBar, SortableList, IngredientPicker, RecipeRow, CookedSheet, …）
+    actions/    画面の操作を domain と data につなぐ（在庫・買い物・レシピの保存、「作った」の記録）
+    hooks/      データの読み出し（useMaster、レシピまわり一式の useRecipeBook、選択と人数の useCookPlan）
     theme/      theme.css（Tailwind の設定と色の変数。ダークモード込み）
   domain/       計算すべて。純粋関数のみ（UI・DB・ネットワークを import しない）
   data/
@@ -46,8 +46,8 @@ src/
     catalog.ts  食材カタログ（未登録の食材の候補と初期値。固定ID）
     repos/      読み書き。updatedAt と deviceId の付与はここだけ。まとめて書くのは commit、取り消しは revert
   sync/         マージ、エクスポート・インポート、Google Drive 同期（フェーズ4）
-  media/        画像の縮小・WebP 変換（フェーズ2以降）
-  platform/     端末機能（スリープ防止、共有、クリップボード、ファイル、ストレージ保護）
+  media/        画像の縮小・WebP 変換（process-image）、保存と読み出し（images）
+  platform/     端末機能（スリープ防止、タイマーの音と振動、共有、クリップボード、ファイル、ストレージ保護）
   config/       数値の初期値
   sw/           Service Worker
 public/         manifest 用アイコン、foods.json（フェーズ5）
@@ -64,17 +64,24 @@ tests/          domain・data・sync のテスト
 | --- | --- | --- | --- |
 | 数値の初期値（期限の境界、画像サイズ、同期間隔、猶予日数など） | src/config | 各節 | ― |
 | 期限区分の分け方 | src/domain/expiry | 期限区分 | 冷蔵庫ビューの見出し（src/ui/screens/stock） |
-| 在庫あり・なしの判定 | src/domain/availability | 在庫の有無 | 照合結果が変わる |
+| 在庫あり・なしの判定、期限が近い食材 | src/domain/kitchen | 在庫の有無 | 照合結果が変わる |
 | 照合の段階、代用の判定 | src/domain/matching | 在庫照合 | tests/domain/matching |
 | スロットの組み合わせの展開・上限 | src/domain/combinations | 組み合わせの展開 | 照合と栄養の両方 |
 | おすすめ順、並べ替えの種類 | src/domain/ranking、src/ui/screens/recipes | 既定のおすすめ順 | ホームの提案も同じ順 |
-| 質問の選び方、終了条件 | src/domain/questions | 質問の軸選択 | src/ui/screens/question |
+| 質問の選び方、終了条件 | src/domain/questions | 質問の軸選択 | src/ui/screens/question（答えは URL に持つ） |
+| 質問文・タグの初期値 | src/data/seed | 初期データ | 使いながらの変更は設定画面で行う |
 | 検索のヒットの仕方 | src/domain/normalize | 表記揺れの正規化 | foods.json の検索キー（tools/build-foods で再生成） |
 | まとめて追加の区切り方 | src/domain/bulk-parse | 表記揺れの正規化 | 在庫と買い物リストの両方で使う |
 | 人数変更の分量の丸め | src/domain/scaling | 分量の換算 | 栄養計算にも倍率が効く |
 | 栄養の計算方法 | src/domain/nutrition | 栄養計算 | ― |
 | 栄養の表示項目を増やす | tools/build-foods → public/foods.json → src/domain/nutrition → src/ui/screens/recipe-detail | 栄養計算、成分表データ変換仕様 | foods.json の版を上げる |
-| 作ったときの在庫の減らし方 | src/domain/deduction、src/ui/screens/cooked-sheet | 作ったときの在庫減算 | 元に戻すの一括取り消し |
+| 作ったときの在庫の減らし方 | src/domain/deduction、src/ui/components/CookedSheet | 作ったときの在庫減算 | 記録は src/ui/actions/cook。元に戻すの一括取り消し |
+| 材料欄の読み取り（貼り付け、分量の書き方） | src/domain/line-parse | 材料の行の読み取り | tests/domain/amounts |
+| 調理モードで手順に添える材料 | src/domain/step-ingredients | 手順に出てくる食材 | tests/domain/step-ingredients |
+| 調理モードの表示、タイマー | src/ui/screens/cook、src/platform/beep | 調理モード | ― |
+| レシピ・パーツの編集画面 | src/ui/screens/editor | エディタ | 空の下書き・保存前の掃除は src/domain/draft |
+| ホームの期限の札 | src/ui/screens/home/ExpiryBoard、theme.css の .fuda | 今日 | ダークモード |
+| レシピの1行の書き方（作れる、あと◯品） | src/ui/components/RecipeRow | レシピ一覧 | ホーム・質問の結果と共通 |
 | 買い物リストの並び | src/domain/shopping-order | 買い物リストの並び | カテゴリの順はデータ側（設定画面） |
 | 保存するデータの項目を増やす・変える | src/data/types → src/data/migrations → 同期の schemaVersion → 該当するエディタ | データ仕様 | 下のルール3 |
 | 食材の候補、期限目安の初期値 | src/data/catalog | 食材カタログ | ID は変えない。登録済みの食材には効かない |
@@ -86,8 +93,8 @@ tests/          domain・data・sync のテスト
 | 初期の保管場所・カテゴリ・タグ | src/data/seed | 初期データ | 既に使っている端末には入らない |
 | 1つの画面の表示・配置・操作 | src/ui/screens/画面名 | 画面仕様の該当画面 | ― |
 | 追加シート、元に戻すバーなど共通部品 | src/ui/components/部品名 | 共通部品 | 全画面に影響 |
-| 色、文字サイズ、余白 | src/ui/theme/theme.css | 画面の安全領域 | ダークモード |
-| タブ構成、画面のつながり | src/app/router、src/ui/components/TabBar | 画面遷移 | src/app/AppLayout（タブを隠す画面） |
+| 色、書体、角丸、帯と札の形 | src/ui/theme/theme.css | 見た目の方針 | ダークモード |
+| タブ構成、画面のつながり | src/app/router、src/ui/components/TabBar | 画面遷移 | src/app/AppLayout（タブと追加ボタンを出す画面） |
 | 同期のタイミング | src/sync/runner | 同期のタイミング | ― |
 | マージの規則 | src/sync/merge | マージ規則 | tests/sync/merge（必須） |
 | Google の認証 | src/sync/auth | 認証 | ― |
@@ -116,6 +123,9 @@ tests/          domain・data・sync のテスト
 
 ## 画面づくりの約束
 
+- 一覧は角丸のカードにせず `.band`（画面の端まで届く帯）にする。見出しと、ラベルとして読む名前（料理名など）は `font-label`、それ以外は標準の書体
+- 朱（danger）と芥子（warn）は期限と注意だけに使う。飾りには使わない。目立たせるのはホームの期限の札だけにする
+- タブと追加ボタンは4つのタブの最初の画面だけ。その先の画面は、戻るボタンと `ActionBar`（下に固定した主な操作）を使う
 - スマホ縦画面が基本。頻繁に押すものは画面下半分に置き、タップ領域は最小 44×44px
 - 色はテーマの変数（bg / surface / surface-2 / raised / ink / muted / line / accent / danger / warn / ok）だけを使う。直接の色指定はしない
 - 色だけに意味を持たせない（期限は「今日」「3日」などの文字も出す）
@@ -135,10 +145,8 @@ tests/          domain・data・sync のテスト
 ## 開発フェーズ
 
 1. 基盤と在庫：食材マスタ、在庫の2タイプ、食材追加シート、買い物リスト、JSONエクスポート（済み）
-2. レシピ ← 次はここ
-    - 済み：Claude の答えからの取り込み、レシピ一覧と検索、レシピ詳細（スロットの切り替え、科学メモ）
-    - 残り：パーツとレシピのエディタ、在庫照合、おすすめ順、おまかせ、人数変更、調理モード、写真、「作った」での在庫減算
-3. 提案：質問による絞り込み、代用ルールと上書き、期限優先の提案
-4. 同期：Google Drive 連携、論理削除を含むマージ
+2. レシピ：Claude の答えからの取り込み、エディタ、写真、在庫照合、おすすめ順、おまかせ、人数変更、科学メモ、調理モード、「作った」での在庫減算（済み）
+3. 提案：質問による絞り込み、食材から探す、代用ルールと上書き、期限優先の提案、質問とタグの編集（済み）
+4. 同期：Google Drive 連携、論理削除を含むマージ ← 次はここ（Google Cloud のクライアント ID が必要）
 5. 栄養：成分表の変換スクリプト、単位換算、栄養計算
 6. 以降：レシピテキストの取り込み、バーコード読み取り、スロット間の組み合わせ除外ルールなど

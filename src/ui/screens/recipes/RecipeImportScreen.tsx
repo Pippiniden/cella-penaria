@@ -8,7 +8,7 @@ import { todayStr } from '../../../domain/date';
 import { parseExchange } from '../../../domain/exchange';
 import { toKey } from '../../../domain/normalize';
 import { buildRecipe, type RecipeDraft } from '../../../domain/recipe-build';
-import { RECIPE_REQUEST } from '../../../domain/science-request';
+import { buildRecipeRequest } from '../../../domain/science-request';
 import { copyText } from '../../../platform/clipboard';
 import { createUnknownIngredient, saveDraft } from '../../actions/recipe';
 import { Button } from '../../components/controls';
@@ -52,29 +52,29 @@ export function RecipeImportScreen() {
 
   return (
     <>
-      <ScreenHeader title="レシピを取り込む" back right={null} />
+      <ScreenHeader title="Claude に作ってもらう" back right={null} />
       <div className="mx-auto max-w-xl px-4 pb-10">
         <ol className="space-y-5">
           <li>
-            <h2 className="font-semibold">1. Claude に頼む</h2>
-            <p className="py-1 text-sm text-muted">
+            <h2 className="font-label text-lg font-semibold">1. Claude に頼む</h2>
+            <p className="pt-1 pb-3 text-muted">
               依頼文をコピーして Claude に貼り、続けてレシピの文章か URL を入れて送ります。
             </p>
             <Button
               className="w-full"
               onClick={async () =>
-                notice({ message: (await copyText(RECIPE_REQUEST)) ? '依頼文をコピーしました' : 'コピーできませんでした' })
+                notice({ message: (await copyText(buildRecipeRequest(stored?.axes ?? []))) ? '依頼文をコピーしました' : 'コピーできませんでした' })
               }
             >
               依頼文をコピー
             </Button>
           </li>
           <li>
-            <h2 className="pb-2 font-semibold">2. 答えを貼り付ける</h2>
+            <h2 className="pb-2 font-label text-lg font-semibold">2. 答えを貼り付ける</h2>
             <PasteBox value={text} onChange={setText} />
             {parsed && !parsed.ok && <ErrorList errors={parsed.errors} />}
             {scienceName !== null && (
-              <p className="mt-3 rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn">
+              <p className="mt-3 rounded-lg bg-warn-bg px-4 py-3 text-warn">
                 これは科学メモだけのデータです。
                 {target ? (
                   <Link className="font-semibold underline underline-offset-4" to={`/recipes/${target.id}`}>
@@ -121,13 +121,13 @@ function Preview({ draft, duplicated, onSave }: { draft: RecipeDraft; duplicated
   ];
   return (
     <section className="mt-6">
-      <h2 className="font-semibold">3. 確かめて取り込む</h2>
-      <div className="mt-2 rounded-xl bg-surface px-4 py-3">
-        <p className="text-lg font-semibold">{recipe.name}</p>
+      <h2 className="font-label text-lg font-semibold">3. 確かめて取り込む</h2>
+      <div className="mt-2 rounded-lg border border-line bg-surface px-4 py-3">
+        <p className="font-label text-xl font-semibold">{recipe.name}</p>
         <p className="text-sm text-muted">
           {recipe.servings}人分{recipe.minutes === null ? '' : `・${recipe.minutes}分`}
         </p>
-        <dl className="mt-2 divide-y divide-line text-sm">
+        <dl className="mt-2 divide-y divide-line text-[0.9375rem]">
           {rows.map(([k, v]) => (
             <div key={k} className="flex gap-3 py-2">
               <dt className="w-28 shrink-0 text-muted">{k}</dt>
@@ -137,7 +137,7 @@ function Preview({ draft, duplicated, onSave }: { draft: RecipeDraft; duplicated
         </dl>
       </div>
       {recipe.science && recipe.science.cautions.length > 0 && (
-        <ul className="mt-2 space-y-1 rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn">
+        <ul className="mt-2 space-y-1 rounded-lg bg-warn-bg px-4 py-3 text-warn">
           {recipe.science.cautions.map((c, i) => (
             <li key={i}>{c}</li>
           ))}

@@ -14,7 +14,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="メイン"
-      className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur"
+      className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface"
     >
       <ul className="mx-auto flex max-w-xl">
         {tabs.map(({ to, label, Icon, end }) => (
@@ -23,8 +23,8 @@ export function TabBar() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${
-                  isActive ? 'text-accent' : 'text-muted'
+                `-mt-px flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-3 text-xs ${
+                  isActive ? 'border-accent font-semibold text-accent' : 'border-transparent text-muted'
                 }`
               }
             >

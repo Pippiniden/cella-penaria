@@ -67,7 +67,7 @@ export function SwipeRow({ right, left, onTap, children }: Props) {
       <button
         ref={front}
         type="button"
-        className="swipe-row relative flex min-h-13 w-full items-center justify-between gap-3 bg-surface px-4 text-left select-none"
+        className="swipe-row relative flex min-h-13 w-full items-center justify-between gap-3 bg-surface px-4 text-left text-[1.0625rem] select-none"
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={() => onEnd(false)}

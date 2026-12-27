@@ -1,4 +1,4 @@
-import type { IngredientLine, Part, Recipe, Step } from '../data/types';
+import type { IngredientLine, Part, Recipe, Step, TagAxis } from '../data/types';
 import { baseSteps } from './science';
 
 // Claude に貼り付ける依頼文を作る。docs/spec.md > Claude 連携 > 依頼文
@@ -73,7 +73,17 @@ ${parts
   .join('')}`;
 }
 
-/** レシピごと取り込むときの依頼文。形式はスキルに書いてある */
-export const RECIPE_REQUEST = `recipe-science-breakdown のスキルを使って、次のレシピを Cella Penaria に取り込む JSON（type: "recipe"、科学メモつき）にしてください。
+/** レシピごと取り込むときの依頼文。形式はスキルに書いてある。タグは編集できるので、今の値を添える */
+export function buildRecipeRequest(axes: TagAxis[]): string {
+  const tags = axes
+    .filter((a) => a.valueSource === 'manual')
+    .map((a) => `- ${a.name}：${a.values.map((v) => v.name).join('、')}`)
+    .join('\n');
+  return `recipe-science-breakdown のスキルを使って、次のレシピを Cella Penaria に取り込む JSON（type: "recipe"、科学メモつき）にしてください。
 
+タグは次の値だけを使ってください（スキルの表と違うときは、こちらを優先）。
+${tags}
+
+レシピ：
 `;
+}

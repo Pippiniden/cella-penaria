@@ -34,7 +34,7 @@ export function ScienceSheet({ recipe, selectedParts, allParts, nameOf, onClose 
     const parsed = parseExchange(text);
     if (!parsed.ok) return parsed;
     if (parsed.data.type === 'recipe') {
-      return { ok: false, errors: ['レシピごとのデータです。レシピの一覧の「＋」から取り込んでください'] };
+      return { ok: false, errors: ['レシピごとのデータです。レシピの一覧の「＋レシピ」から取り込んでください'] };
     }
     return applyScience(parsed.data, recipe, allParts, newId, todayStr());
   }, [text, recipe, allParts]);
@@ -65,8 +65,8 @@ export function ScienceSheet({ recipe, selectedParts, allParts, nameOf, onClose 
         ) : undefined
       }
     >
-      <h3 className="font-semibold">1. Claude に頼む</h3>
-      <p className="py-1 text-sm text-muted">
+      <h3 className="font-label text-lg font-semibold">1. Claude に頼む</h3>
+      <p className="pt-1 pb-3 text-muted">
         {recipe.name}の手順{withSteps.length > 0 && `と、今選んでいる${withSteps.map((p) => p.name).join('・')}`}
         を分析する依頼文です。Claude に貼り付けて送ります。
       </p>
@@ -79,11 +79,11 @@ export function ScienceSheet({ recipe, selectedParts, allParts, nameOf, onClose 
       >
         依頼文をコピー
       </Button>
-      <h3 className="pt-6 pb-2 font-semibold">2. 答えを貼り付ける</h3>
+      <h3 className="pt-6 pb-2 font-label text-lg font-semibold">2. 答えを貼り付ける</h3>
       <PasteBox value={text} onChange={setText} />
       {result && !result.ok && <ErrorList errors={result.errors} />}
       {result?.ok && (
-        <div className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm">
+        <div className="mt-3 rounded-lg border border-line bg-surface px-4 py-3">
           {applied.map((x) => (
             <p key={x.id}>
               {x.name}：{x.science?.stages.length ?? 0}工程

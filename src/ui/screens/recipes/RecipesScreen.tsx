@@ -1,50 +1,68 @@
-import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { db } from '../../../data/db';
-import { alive } from '../../../data/repos/base';
-import type { Recipe } from '../../../data/types';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { ingredientNames } from '../../../domain/ingredients';
 import { searchByName } from '../../../domain/normalize';
-import { Button, TextInput } from '../../components/controls';
+import { sortRecipes, type Ranked, type SortKey } from '../../../domain/ranking';
+import { Button, Chip, TextInput } from '../../components/controls';
 import { EmptyState } from '../../components/EmptyState';
-import { IconChevron } from '../../components/icons';
-import { ScreenHeader } from '../../components/ScreenHeader';
-import { useMaster } from '../../hooks/useMaster';
+import { IconDice } from '../../components/icons';
+import { RecipeRow } from '../../components/RecipeRow';
+import { ScreenHeader, SettingsLink } from '../../components/ScreenHeader';
+import { rankAll, useRecipeBook } from '../../hooks/useRecipeBook';
 
 // レシピ一覧。docs/spec.md > 画面仕様 > レシピ一覧
-// TODO(フェーズ2): 照合結果、並べ替え、おまかせ、レシピ・パーツの新規作成（エディタ）
+
+const SORT_LABEL: Record<SortKey, string> = {
+  recommended: 'おすすめ順',
+  notRecent: '最近作っていない順',
+  name: '名前順',
+};
 
 export function RecipesScreen() {
   const navigate = useNavigate();
-  const { ingredients } = useMaster();
+  const book = useRecipeBook();
   const [query, setQuery] = useState('');
-  const recipes = useLiveQuery(async () => alive(await db.recipes.toArray()), []);
-  if (!recipes) return <ScreenHeader title="レシピ" />;
+  const [sort, setSort] = useState<SortKey>('recommended');
+  const ranked = useMemo(() => (book ? rankAll(book) : []), [book]);
+  if (!book) return <ScreenHeader title="レシピ" />;
 
-  const byId = new Map(ingredients.map((i) => [i.id, i]));
-  const names = (r: Recipe) => [
-    r.name,
-    ...r.ingredients.flatMap((l) => {
-      const ing = byId.get(l.ingredientId);
+  const names = ({ recipe }: Ranked) => [
+    recipe.name,
+    ...recipe.ingredients.flatMap((l) => {
+      const ing = book.ingredients.get(l.ingredientId);
       return ing ? ingredientNames(ing) : [];
     }),
   ];
-  const shown =
-    query.trim() === ''
-      ? [...recipes].sort((a, b) => a.name.localeCompare(b.name, 'ja'))
-      : searchByName(query, recipes, names);
+  const shown = query.trim() === '' ? sortRecipes(ranked, sort) : searchByName(query, ranked, names);
+
+  const pickRandom = () => {
+    const row = shown[Math.floor(Math.random() * shown.length)];
+    if (row) void navigate(`/recipes/${row.recipe.id}`);
+  };
 
   return (
     <>
-      <ScreenHeader title="レシピ" />
-      <div className="mx-auto max-w-xl px-4 pb-20">
-        {recipes.length === 0 ? (
+      <ScreenHeader
+        title="レシピ"
+        right={
+          <>
+            {shown.length > 1 && (
+              <Button variant="plain" className="px-2!" onClick={pickRandom}>
+                <IconDice className="size-5" />
+                おまかせ
+              </Button>
+            )}
+            <SettingsLink />
+          </>
+        }
+      />
+      <div className="mx-auto max-w-xl px-4 pb-24">
+        {book.recipes.length === 0 ? (
           <EmptyState
             message="レシピはまだありません"
             action={
-              <Button variant="primary" onClick={() => void navigate('/recipes/import')}>
-                Claude の答えから取り込む
+              <Button variant="primary" onClick={() => void navigate('/edit/recipe/new')}>
+                レシピを書く
               </Button>
             }
           />
@@ -57,28 +75,26 @@ export function RecipesScreen() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            {shown.length === 0 && <EmptyState message="見つかりませんでした" />}
-            <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl bg-surface">
-              {shown.map((r) => (
-                <li key={r.id}>
-                  <Link to={`/recipes/${r.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{r.name}</span>
-                      <span className="block text-xs text-muted">
-                        {[
-                          r.minutes === null ? '' : `${r.minutes}分`,
-                          ...r.slots.map((s) => `${s.name}${s.optionPartIds.length}種`),
-                          r.science ? '科学メモ' : '',
-                        ]
-                          .filter(Boolean)
-                          .join('・')}
-                      </span>
-                    </span>
-                    <IconChevron className="size-4 text-muted" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {query.trim() === '' && (
+              <div role="group" aria-label="並べ替え" className="hscroll -mx-4 flex gap-1.5 px-4 py-1">
+                {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+                  <Chip key={k} selected={sort === k} onClick={() => setSort(k)}>
+                    {SORT_LABEL[k]}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            {shown.length === 0 ? (
+              <EmptyState message={`「${query.trim()}」のレシピは見つかりませんでした`} />
+            ) : (
+              <ul className="band mt-1">
+                {shown.map((row) => (
+                  <li key={row.recipe.id}>
+                    <RecipeRow row={row} nameOf={book.nameOf} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </div>

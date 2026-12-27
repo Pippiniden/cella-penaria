@@ -15,7 +15,7 @@ import {
 } from '../../../domain/expiry';
 import { addToShopping } from '../../actions/stock';
 import { useOpenAddStock } from '../../components/AddStock';
-import { Button, Chip, Segmented } from '../../components/controls';
+import { Button, Chip, GroupTitle, Segmented } from '../../components/controls';
 import { EmptyState } from '../../components/EmptyState';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { LEVEL_OPTIONS } from '../../components/StockFields';
@@ -50,7 +50,7 @@ export function StockScreen() {
   return (
     <>
       <ScreenHeader title="在庫" />
-      <div className="mx-auto max-w-xl px-4 pb-20">
+      <div className="mx-auto max-w-xl px-4 pb-24">
         <Segmented label="表示する在庫" value={view} options={VIEW_OPTIONS} onChange={setView} />
         {items &&
           (view === 'fridge' ? (
@@ -102,7 +102,7 @@ function FridgeView({ items, master, onEdit }: ViewProps) {
   return (
     <>
       {places.length > 1 && (
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pt-2">
+        <div className="hscroll -mx-4 flex gap-1.5 px-4 pt-2">
           <Chip selected={active === null} onClick={() => setLocationId(null)}>
             すべて
           </Chip>
@@ -117,9 +117,9 @@ function FridgeView({ items, master, onEdit }: ViewProps) {
         const rows = shown.filter((i) => expiryBucket(i.expiresOn, today) === bucket);
         if (rows.length === 0) return null;
         return (
-          <section key={bucket} className="mt-3">
-            <h2 className="px-1 pb-1 text-xs text-muted">{EXPIRY_BUCKET_LABEL[bucket]}</h2>
-            <ul className="divide-y divide-line overflow-hidden rounded-xl">
+          <section key={bucket}>
+            <GroupTitle>{EXPIRY_BUCKET_LABEL[bucket]}</GroupTitle>
+            <ul className="band">
               {rows.map((i) => (
                 <li key={`${i.id}-${i.updatedAt}`}>
                   <SwipeRow
@@ -133,7 +133,7 @@ function FridgeView({ items, master, onEdit }: ViewProps) {
                       {i.count === null && i.level === 'low' && <span className="ml-1.5 text-sm text-muted">少し</span>}
                     </span>
                     {i.expiresOn !== null && (
-                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs ${BADGE[bucket]}`}>
+                      <span className={`shrink-0 rounded-sm px-2 py-0.5 text-[0.9375rem] tabular-nums ${BADGE[bucket]}`}>
                         {expiryLabel(i.expiresOn, today)}
                       </span>
                     )}
@@ -186,14 +186,14 @@ function PantryView({ items, master, onEdit }: ViewProps) {
 
   return groups.map(({ id, name, rows }) =>
     rows.length === 0 ? null : (
-      <section key={id} className="mt-3">
-        <h2 className="px-1 pb-1 text-xs text-muted">{name}</h2>
-        <ul className="divide-y divide-line overflow-hidden rounded-xl bg-surface">
+      <section key={id}>
+        <GroupTitle>{name}</GroupTitle>
+        <ul className="band">
           {rows
             .sort((a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || a.name.localeCompare(b.name, 'ja'))
             .map((i) => (
-              <li key={i.id} className="flex items-center gap-2 py-1 pr-2">
-                <button type="button" onClick={() => onEdit(i)} className="min-h-11 min-w-0 flex-1 truncate pl-4 text-left">
+              <li key={i.id} className="flex items-center gap-2 py-1.5 pr-3">
+                <button type="button" onClick={() => onEdit(i)} className="min-h-11 min-w-0 flex-1 truncate pl-4 text-left text-[1.0625rem]">
                   {i.name}
                 </button>
                 <Segmented
@@ -201,7 +201,7 @@ function PantryView({ items, master, onEdit }: ViewProps) {
                   value={i.level}
                   options={LEVEL_OPTIONS}
                   onChange={(level) => void setLevel(i, level)}
-                  className="w-44 shrink-0 text-xs!"
+                  className="w-48 shrink-0"
                 />
               </li>
             ))}

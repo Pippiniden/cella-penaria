@@ -2,18 +2,19 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { db } from '../../../data/db';
+import { alive } from '../../../data/repos/base';
 import { listTagAxes } from '../../../data/repos/master';
 import { todayStr } from '../../../domain/date';
 import { saveTextFile } from '../../../platform/file';
 import { getStorageInfo, type StorageInfo } from '../../../platform/storage';
 import { exportData, importData, parseDataFile } from '../../../sync/export-import';
+import { GroupTitle } from '../../components/controls';
 import { IconChevron } from '../../components/icons';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { useNotice } from '../../components/Undo';
 import { useMaster } from '../../hooks/useMaster';
 
 // 設定。docs/spec.md > 画面仕様 > 設定
-// TODO(フェーズ3): タグ軸の編集
 // TODO(フェーズ4): Google Drive 同期
 
 function formatBytes(n: number | null): string {
@@ -22,7 +23,7 @@ function formatBytes(n: number | null): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-const ROW = 'flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left';
+const ROW = 'flex min-h-13 w-full items-center justify-between gap-3 px-4 text-left';
 
 export function SettingsScreen() {
   const notice = useNotice();
@@ -31,6 +32,7 @@ export function SettingsScreen() {
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const axes = useLiveQuery(() => listTagAxes(db), [], []);
+  const parts = useLiveQuery(async () => alive(await db.parts.toArray()).length, [], 0);
 
   useEffect(() => {
     void getStorageInfo().then(setStorage);
@@ -54,6 +56,8 @@ export function SettingsScreen() {
 
   const links = [
     { to: '/settings/ingredients', label: '食材', count: master.ingredients.length },
+    { to: '/settings/parts', label: 'ソースなどのパーツ', count: parts },
+    { to: '/settings/tags', label: '質問とタグ', count: axes.length },
     { to: '/settings/locations', label: '保管場所', count: master.locations.length },
     { to: '/settings/categories', label: 'カテゴリ（売り場順）', count: master.categories.length },
   ];
@@ -61,10 +65,10 @@ export function SettingsScreen() {
   return (
     <>
       <ScreenHeader title="設定" back right={null} />
-      <div className="mx-auto max-w-xl space-y-6 px-4 pb-8">
+      <div className="mx-auto max-w-xl px-4 pb-10">
         <section>
-          <h2 className="px-1 pb-1 text-xs text-muted">登録しているもの</h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl bg-surface text-sm">
+          <GroupTitle>登録しているもの</GroupTitle>
+          <ul className="band">
             {links.map((l) => (
               <li key={l.to}>
                 <Link to={l.to} className={ROW}>
@@ -78,14 +82,15 @@ export function SettingsScreen() {
         </section>
 
         <section>
-          <h2 className="px-1 pb-1 text-xs text-muted">データ</h2>
-          <div className="divide-y divide-line overflow-hidden rounded-xl bg-surface text-sm">
+          <GroupTitle>データ</GroupTitle>
+          <div className="band">
             <button type="button" className={ROW} onClick={() => void doExport()}>
               ファイルに書き出す
+              <span className="text-sm text-muted">写真は含まない</span>
             </button>
             <button type="button" className={ROW} onClick={() => fileInput.current?.click()}>
               ファイルから取り込む
-              <span className="text-xs text-muted">今のデータと合わせる</span>
+              <span className="text-sm text-muted">今のデータと合わせる</span>
             </button>
             <input
               ref={fileInput}
@@ -121,25 +126,7 @@ export function SettingsScreen() {
           )}
         </section>
 
-        <section>
-          <h2 className="px-1 pb-1 text-xs text-muted">タグ軸</h2>
-          <ul className="divide-y divide-line rounded-xl bg-surface text-sm">
-            {axes.map((a) => (
-              <li key={a.id} className="px-4 py-3">
-                <p className="font-semibold">
-                  {a.name}
-                  <span className="ml-2 font-normal text-muted">{a.question}</span>
-                </p>
-                <p className="mt-1 text-muted">{a.values.map((v) => v.name).join('、')}</p>
-                {a.valueSource === 'minutes' && (
-                  <p className="mt-1 text-xs text-muted">所要時間から自動で決まります</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <p className="text-center text-xs text-muted">Cella Penaria</p>
+        <p className="pt-8 text-center font-label text-muted">Cella Penaria</p>
       </div>
     </>
   );

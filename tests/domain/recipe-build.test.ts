@@ -7,7 +7,7 @@ import type { ParsedRecipe, ParsedScience } from '../../src/domain/exchange';
 import { newIngredient, withCatalog } from '../../src/domain/ingredients';
 import { applyScience, buildRecipe, type BuildContext } from '../../src/domain/recipe-build';
 import { baseSteps, isStageStale, stageRangeLabel, stagesByLastStep } from '../../src/domain/science';
-import { buildScienceRequest } from '../../src/domain/science-request';
+import { buildRecipeRequest, buildScienceRequest } from '../../src/domain/science-request';
 
 const line = (name: string, text = '') => ({ name, text, amount: null, unit: null, optional: false });
 const step = (text: string) => ({ text, minutes: null });
@@ -166,5 +166,13 @@ describe('科学メモ', () => {
     expect(text).toContain('# パーツ「トマト」（ソース）');
     expect(text).toContain('"name": "チキンソテー"');
     expect(text).not.toContain('きのこ');
+  });
+});
+
+describe('レシピごと取り込む依頼文', () => {
+  it('今のタグの値を添える（所要時間から決まる軸は除く）', () => {
+    const text = buildRecipeRequest(seedTagAxes);
+    expect(text).toContain('- 気分：さっぱり、ふつう、こってり');
+    expect(text).not.toContain('じっくり');
   });
 });

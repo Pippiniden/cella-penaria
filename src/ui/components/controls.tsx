@@ -1,12 +1,13 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from 'react';
 
 // 入力とボタンの共通部品。タップ領域は最小 44px、文字入力は 16px（iOS の自動拡大を避ける）。
+// 角丸は操作で 8px、チップ（ラベル）で 4px に揃える。
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'plain' | 'danger' };
 
 const VARIANT = {
   primary: 'bg-accent text-on-accent font-semibold',
-  secondary: 'bg-surface border border-line font-semibold',
+  secondary: 'bg-surface border border-accent/40 text-accent font-semibold',
   plain: 'text-accent font-semibold',
   danger: 'text-danger font-semibold',
 } as const;
@@ -15,16 +16,19 @@ export function Button({ variant = 'secondary', className = '', ...props }: Butt
   return (
     <button
       type="button"
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm disabled:opacity-50 ${VARIANT[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-[0.9375rem] disabled:opacity-50 ${VARIANT[variant]} ${className}`}
       {...props}
     />
   );
 }
 
-export function TextInput({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function TextInput({
+  className = '',
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return (
     <input
-      className={`min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base placeholder:text-muted ${className}`}
+      className={`min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base placeholder:text-muted ${className}`}
       {...props}
     />
   );
@@ -44,9 +48,9 @@ export function Field({
 }) {
   return (
     <div {...(group ? { role: 'group', 'aria-label': label } : {})} className="py-2">
-      <p className="px-1 pb-1.5 text-xs text-muted">{label}</p>
+      <p className="pb-1.5 text-sm font-semibold text-muted">{label}</p>
       {children}
-      {hint && <p className="px-1 pt-1 text-xs text-muted">{hint}</p>}
+      {hint && <p className="pt-1 text-sm text-muted">{hint}</p>}
     </div>
   );
 }
@@ -71,14 +75,14 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="group" aria-label={label} className={`flex rounded-xl bg-surface-2 p-1 text-sm ${className}`}>
+    <div role="group" aria-label={label} className={`flex rounded-lg bg-surface-2 p-0.5 text-sm ${className}`}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`min-h-11 flex-1 rounded-lg px-2 ${value === o.value ? 'bg-raised font-semibold shadow-sm' : 'text-muted'}`}
+          className={`min-h-11 flex-1 rounded-md px-1 whitespace-nowrap ${value === o.value ? 'bg-raised font-semibold text-accent shadow-sm' : 'text-muted'}`}
         >
           {o.label}
         </button>
@@ -91,19 +95,28 @@ export function Segmented<T extends string>({
 export function Chip({
   selected = false,
   dashed = false,
+  label,
   children,
   onClick,
 }: {
   selected?: boolean;
   dashed?: boolean;
+  /** 見た目の文字だけで足りないときの読み上げ */
+  label?: string;
   children: ReactNode;
   onClick: () => void;
 }) {
   return (
-    <button type="button" aria-pressed={selected} onClick={onClick} className="flex min-h-11 items-center">
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={label}
+      onClick={onClick}
+      className="flex min-h-11 shrink-0 items-center"
+    >
       <span
-        className={`flex min-h-9 items-center rounded-full border px-3.5 text-sm whitespace-nowrap ${
-          selected ? 'border-accent bg-accent font-semibold text-on-accent' : 'border-line bg-surface'
+        className={`flex min-h-9 items-center gap-1 rounded-sm border px-3 text-[0.9375rem] whitespace-nowrap ${
+          selected ? 'border-accent bg-accent font-semibold text-on-accent' : 'border-accent/35 bg-surface'
         } ${dashed ? 'border-dashed' : ''}`}
       >
         {children}
@@ -116,11 +129,15 @@ export function Stepper({
   label,
   value,
   min = 0,
+  max = Infinity,
+  suffix = '',
   onChange,
 }: {
   label: string;
   value: number;
   min?: number;
+  max?: number;
+  suffix?: string;
   onChange: (v: number) => void;
 }) {
   return (
@@ -130,19 +147,61 @@ export function Stepper({
         aria-label="減らす"
         disabled={value <= min}
         onClick={() => onChange(Math.max(min, value - 1))}
-        className="size-11 rounded-xl border border-line bg-surface text-xl disabled:opacity-40"
+        className="size-11 rounded-lg border border-accent/40 bg-surface text-xl text-accent disabled:opacity-40"
       >
         −
       </button>
-      <output className="min-w-10 text-center text-lg tabular-nums">{value}</output>
+      <output className={`px-1 text-center text-lg tabular-nums ${suffix ? 'min-w-16' : 'min-w-10'}`}>
+        {value}
+        {suffix && <span className="ml-0.5 text-sm text-muted">{suffix}</span>}
+      </output>
       <button
         type="button"
         aria-label="増やす"
-        onClick={() => onChange(value + 1)}
-        className="size-11 rounded-xl border border-line bg-surface text-xl"
+        disabled={value >= max}
+        onClick={() => onChange(Math.min(max, value + 1))}
+        className="size-11 rounded-lg border border-accent/40 bg-surface text-xl text-accent disabled:opacity-40"
       >
         ＋
       </button>
+    </div>
+  );
+}
+
+/** 見出しと、その中身。一覧なら中身に .band を使う */
+export function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="mt-6 first:mt-2">
+      <div className="flex min-h-9 items-center justify-between gap-3 pb-1">
+        <h2 className="font-label text-lg font-semibold">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** 一覧の中の小見出し（期限の区分、売り場など） */
+export function GroupTitle({ children }: { children: ReactNode }) {
+  return <h2 className="pt-5 pb-1.5 text-sm font-semibold text-muted">{children}</h2>;
+}
+
+/** 画面の下に固定する操作。下部タブがあればその上に出す */
+export function ActionBar({ aboveTabs = false, children }: { aboveTabs?: boolean; children: ReactNode }) {
+  return (
+    <div
+      data-actionbar
+      className={`fixed inset-x-0 z-10 border-t border-line bg-bg ${aboveTabs ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]' : 'pb-safe bottom-0'}`}
+    >
+      <div className="mx-auto flex max-w-xl gap-2 px-4 py-2.5">{children}</div>
     </div>
   );
 }

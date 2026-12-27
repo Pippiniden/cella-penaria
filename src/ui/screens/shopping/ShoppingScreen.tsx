@@ -10,7 +10,7 @@ import { searchByName, toKey } from '../../../domain/normalize';
 import { groupShopping, shoppingText } from '../../../domain/shopping-order';
 import { shareText } from '../../../platform/share';
 import { addToShopping, storePurchased, type ShoppingEntry } from '../../actions/stock';
-import { Button, Chip, TextInput } from '../../components/controls';
+import { ActionBar, Button, Chip, GroupTitle, TextInput } from '../../components/controls';
 import { EmptyState } from '../../components/EmptyState';
 import { IconClose, IconShare } from '../../components/icons';
 import { ScreenHeader, SettingsLink } from '../../components/ScreenHeader';
@@ -68,9 +68,9 @@ export function ShoppingScreen() {
         <AddForm />
         {items?.length === 0 && <EmptyState message="買い物リストは空です" />}
         {groups.map((g) => (
-          <section key={g.categoryId ?? 'none'} className="mt-3">
-            <h2 className="px-1 pb-1 text-xs text-muted">{g.name}</h2>
-            <ul className="divide-y divide-line overflow-hidden rounded-xl bg-surface">
+          <section key={g.categoryId ?? 'none'}>
+            <GroupTitle>{g.name}</GroupTitle>
+            <ul className="band">
               {g.items.map((i) => {
                 const from = i.sourceRecipeId ? recipeNames.get(i.sourceRecipeId) : SOURCE_LABEL[i.source];
                 return (
@@ -82,8 +82,8 @@ export function ShoppingScreen() {
                         onChange={() => void commit(db, [{ store: 'shopping', put: { ...i, checked: !i.checked } }])}
                         className="size-5 shrink-0 accent-accent"
                       />
-                      <span className={`min-w-0 truncate ${i.checked ? 'text-muted line-through' : ''}`}>{nameOf(i)}</span>
-                      {from && <span className="shrink-0 text-xs text-muted">{from}</span>}
+                      <span className={`min-w-0 truncate text-[1.0625rem] ${i.checked ? 'text-muted line-through' : ''}`}>{nameOf(i)}</span>
+                      {from && <span className="shrink-0 truncate text-sm text-muted">{from}</span>}
                     </label>
                     <button
                       type="button"
@@ -104,10 +104,10 @@ export function ShoppingScreen() {
         ))}
       </div>
       {checked.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-xl pr-24 pl-4">
+        <ActionBar aboveTabs>
           <Button
             variant="primary"
-            className="pointer-events-auto min-h-14 w-full shadow-lg"
+            className="flex-1"
             onClick={async () => {
               const { undo, stored } = await storePurchased(checked, byId);
               notice({ message: stored > 0 ? `${stored}件を在庫に登録しました` : 'リストから外しました', undo });
@@ -115,7 +115,7 @@ export function ShoppingScreen() {
           >
             {checkedFood > 0 ? `${checkedFood}件を在庫に登録` : `${checked.length}件をリストから外す`}
           </Button>
-        </div>
+        </ActionBar>
       )}
     </>
   );
@@ -175,7 +175,7 @@ function AddForm() {
         </Button>
       </div>
       {suggestions.length > 0 && (
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pt-1">
+        <div className="hscroll -mx-4 flex gap-1.5 px-4 pt-1">
           {suggestions.map((i) => (
             <Chip key={i.id} onClick={() => void add([{ ingredient: i }])}>
               {i.name}

@@ -63,8 +63,8 @@ export function OrderedListScreen({ store }: { store: Store }) {
     <>
       <ScreenHeader title={TEXT[store].title} back right={null} />
       <div className="mx-auto max-w-xl px-4 pb-10">
-        <p className="px-1 pb-3 text-sm text-muted">{TEXT[store].hint}</p>
-        <ul className="divide-y divide-line overflow-hidden rounded-xl bg-surface">
+        <p className="pb-3 text-muted">{TEXT[store].hint}</p>
+        <ul className="band">
           {rows.map((row, i) => (
             <li key={row.id} className="flex items-center py-1 pr-1 pl-2">
               <input

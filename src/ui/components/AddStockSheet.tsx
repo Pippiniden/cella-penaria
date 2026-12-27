@@ -3,24 +3,22 @@ import { useState } from 'react';
 import { defaultsForCategory, starterIds } from '../../data/catalog';
 import { db } from '../../data/db';
 import { newId } from '../../data/repos/base';
-import type { Ingredient, TrackingType } from '../../data/types';
+import type { Ingredient } from '../../data/types';
 import { isBulkInput, resolveBulk, splitBulk } from '../../domain/bulk-parse';
 import { todayStr } from '../../domain/date';
 import { expiryLabel } from '../../domain/expiry';
-import { findIngredient, ingredientNames, newIngredient } from '../../domain/ingredients';
-import { searchByName, toKey } from '../../domain/normalize';
+import { ingredientNames, newIngredient } from '../../domain/ingredients';
 import { defaultStockInput, frequentIngredientIds, type StockInput } from '../../domain/stock-changes';
 import { addToStock } from '../actions/stock';
 import { useMaster, type Master } from '../hooks/useMaster';
-import { Button, Chip, Field, Segmented, TextInput } from './controls';
+import { Button, Chip, Field, TextInput } from './controls';
+import { IngredientResults, RegisterIngredient } from './IngredientPicker';
 import { Sheet } from './Sheet';
 import { StockFields } from './StockFields';
 import { useNotice } from './Undo';
 
 // 食材追加シート。docs/spec.md > 画面仕様 > 共通部品
 // 選ぶ → 確認して追加。追加したあとも開いたままにして、続けて入れられるようにする。
-
-const MAX_RESULTS = 20;
 
 type Mode =
   | { name: 'pick' }
@@ -74,9 +72,8 @@ export function AddStockSheet({ onClose }: { onClose: () => void }) {
 
   if (mode.name === 'register') {
     return (
-      <RegisterForm
+      <RegisterIngredient
         name={mode.ingredientName}
-        master={master}
         onClose={onClose}
         onBack={backToPick}
         onDone={pick}
@@ -107,7 +104,7 @@ export function AddStockSheet({ onClose }: { onClose: () => void }) {
       ) : query.trim() === '' ? (
         <FrequentChips master={master} onPick={pick} />
       ) : (
-        <Results
+        <IngredientResults
           query={query}
           master={master}
           onPick={pick}
@@ -138,131 +135,6 @@ function FrequentChips({ master, onPick }: { master: Master; onPick: (i: Ingredi
   );
 }
 
-function Results({
-  query,
-  master,
-  onPick,
-  onRegister,
-}: {
-  query: string;
-  master: Master;
-  onPick: (i: Ingredient) => void;
-  onRegister: (name: string) => void;
-}) {
-  const today = todayStr();
-  const results = searchByName(query, master.candidates, ingredientNames).slice(0, MAX_RESULTS);
-  const exact = findIngredient(query, results);
-  return (
-    <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl bg-surface">
-      {results.map((i) => (
-        <li key={i.id}>
-          <button
-            type="button"
-            onClick={() => onPick(i)}
-            className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left"
-          >
-            <span>{i.name}</span>
-            <span className="text-xs text-muted">
-              {i.tracking === 'expiry'
-                ? expiryLabel(defaultStockInput(i, today).expiresOn, today)
-                : master.categories.find((c) => c.id === i.categoryId)?.name}
-            </span>
-          </button>
-        </li>
-      ))}
-      {!exact && toKey(query) !== '' && (
-        <li>
-          <button
-            type="button"
-            onClick={() => onRegister(query.trim())}
-            className="flex min-h-12 w-full items-center px-4 text-left font-semibold text-accent"
-          >
-            ＋「{query.trim()}」を新しく登録
-          </button>
-        </li>
-      )}
-    </ul>
-  );
-}
-
-const TRACKING_OPTIONS = [
-  { value: 'expiry', label: '期限で管理' },
-  { value: 'quantity', label: '残量で管理' },
-] as const satisfies readonly { value: TrackingType; label: string }[];
-
-function RegisterForm({
-  name: initialName,
-  master,
-  onClose,
-  onBack,
-  onDone,
-}: {
-  name: string;
-  master: Master;
-  onClose: () => void;
-  onBack: () => void;
-  onDone: (i: Ingredient) => void;
-}) {
-  const [name, setName] = useState(initialName);
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [tracking, setTracking] = useState<TrackingType>('expiry');
-  const [error, setError] = useState('');
-
-  return (
-    <Sheet
-      title="新しい食材"
-      onClose={onClose}
-      onBack={onBack}
-      tall
-      footer={
-        <Button
-          variant="primary"
-          className="w-full"
-          onClick={() => {
-            if (toKey(name) === '') return setError('名前を入れてください');
-            if (!categoryId) return setError('カテゴリを選んでください');
-            onDone(newIngredient(newId(), name, { ...defaultsForCategory(categoryId), tracking }));
-          }}
-        >
-          次へ
-        </Button>
-      }
-    >
-      <Field label="名前">
-        <TextInput aria-label="名前" value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <Field label="カテゴリ" group>
-        <div className="flex flex-wrap gap-x-1.5">
-          {master.categories.map((c) => (
-            <Chip
-              key={c.id}
-              selected={categoryId === c.id}
-              onClick={() => {
-                setError('');
-                setCategoryId(c.id);
-                setTracking(defaultsForCategory(c.id).tracking);
-              }}
-            >
-              {c.name}
-            </Chip>
-          ))}
-        </div>
-      </Field>
-      <Field
-        label="管理のしかた"
-        hint={tracking === 'expiry' ? '買うたびに期限つきで登録します' : '「ある・少ない・ない」だけを記録します'}
-      >
-        <Segmented label="管理のしかた" value={tracking} options={TRACKING_OPTIONS} onChange={setTracking} />
-      </Field>
-      {error && (
-        <p role="alert" className="px-1 text-sm text-danger">
-          {error}
-        </p>
-      )}
-    </Sheet>
-  );
-}
-
 function BulkList({
   query,
   master,
@@ -282,20 +154,20 @@ function BulkList({
 
   return (
     <>
-      <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl bg-surface">
+      <ul className="band mt-3">
         {matched.map(({ word, item }) => (
-          <li key={word} className="flex min-h-12 items-center justify-between gap-3 px-4">
+          <li key={word} className="flex min-h-13 items-center justify-between gap-3 px-4">
             <span>{item.name}</span>
-            <span className="text-xs text-muted">
+            <span className="text-sm text-muted">
               {item.tracking === 'expiry' ? expiryLabel(defaultStockInput(item, today).expiresOn, today) : 'ある'}
             </span>
           </li>
         ))}
         {unknown.map((word) => (
-          <li key={word} className="flex min-h-12 items-center justify-between gap-3 px-4">
+          <li key={word} className="flex min-h-13 items-center justify-between gap-3 px-4">
             <span className="min-w-0 truncate">
               {word}
-              <span className="ml-2 text-xs text-warn">新しく登録</span>
+              <span className="ml-2 text-sm text-accent">新しく登録</span>
             </span>
             <select
               aria-label={`${word}のカテゴリ`}

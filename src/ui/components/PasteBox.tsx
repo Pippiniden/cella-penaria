@@ -13,7 +13,7 @@ export function PasteBox({ value, onChange }: { value: string; onChange: (v: str
         rows={5}
         spellCheck={false}
         placeholder="Claude の答えのコードブロックをコピーして、ここに貼り付け"
-        className="w-full resize-none rounded-xl border border-line bg-surface p-3 text-base placeholder:text-muted"
+        className="w-full resize-none rounded-lg border border-line bg-surface p-3 text-base placeholder:text-muted"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -37,7 +37,7 @@ export function PasteBox({ value, onChange }: { value: string; onChange: (v: str
 
 export function ErrorList({ errors }: { errors: string[] }) {
   return (
-    <div role="alert" className="mt-3 rounded-xl bg-danger-bg px-4 py-3 text-sm text-danger">
+    <div role="alert" className="mt-3 rounded-lg bg-danger-bg px-4 py-3 text-danger">
       <p className="font-semibold">取り込めませんでした</p>
       <ul className="mt-1 list-disc pl-5">
         {errors.slice(0, 8).map((e, i) => (

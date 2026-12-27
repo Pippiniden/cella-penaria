@@ -6,8 +6,8 @@ import { CONFIDENCE_LABEL, isStageStale, stageRangeLabel } from '../../../domain
 // docs/spec.md > 画面仕様 > レシピ詳細
 
 const PRIORITY = {
-  must: { label: '必ず守る', className: 'bg-accent text-on-accent' },
-  flexible: { label: '簡略化できる', className: 'border border-line' },
+  must: { label: '必ず守る', className: 'bg-accent text-on-accent font-semibold' },
+  flexible: { label: '簡略化できる', className: 'border border-accent/40' },
 } as const;
 
 export function ScienceStageCard({ stage, steps }: { stage: ScienceStage; steps: Step[] }) {
@@ -20,20 +20,20 @@ export function ScienceStageCard({ stage, steps }: { stage: ScienceStage; steps:
   ].filter(([, v]) => v !== '');
 
   return (
-    <aside aria-label={`なぜ：${stage.title}`} className="rounded-xl bg-surface-2 px-4 py-3 text-sm leading-relaxed">
+    <aside aria-label={`なぜ：${stage.title}`} className="rounded-lg bg-surface-2 px-4 py-3 text-[0.9375rem] leading-relaxed">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-semibold">{stage.title}</span>
-        <span className="text-xs text-muted">{stageRangeLabel(stage, steps)}</span>
+        <span className="text-sm text-muted">{stageRangeLabel(stage, steps)}</span>
         {stage.priority && (
-          <span className={`rounded-md px-1.5 py-0.5 text-xs ${PRIORITY[stage.priority].className}`}>
+          <span className={`rounded-sm px-1.5 py-0.5 text-xs ${PRIORITY[stage.priority].className}`}>
             {PRIORITY[stage.priority].label}
           </span>
         )}
         {stage.confidence === 'low' && (
-          <span className="rounded-md border border-line px-1.5 py-0.5 text-xs">確度 低</span>
+          <span className="rounded-sm border border-accent/40 px-1.5 py-0.5 text-xs">確度 低</span>
         )}
       </p>
-      {stale && <p className="pt-1 text-xs text-warn">手順を変える前の説明です</p>}
+      {stale && <p className="pt-1 text-sm text-warn">手順を変える前の説明です</p>}
       <p className="pt-1.5">{stage.happening}</p>
       {stage.ifSkipped && (
         <p className="pt-1.5">

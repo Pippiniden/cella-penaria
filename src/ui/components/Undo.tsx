@@ -35,7 +35,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
         {notice && (
           <div
             key={notice.key}
-            className="pointer-events-auto flex min-h-12 items-center gap-1 rounded-xl bg-ink py-1 pr-1 pl-4 text-sm text-bg shadow-lg"
+            className="pointer-events-auto flex min-h-12 items-center gap-1 rounded-lg bg-ink py-1 pr-1 pl-4 text-sm text-bg shadow-lg"
           >
             <span className="flex-1 py-2">{notice.message}</span>
             {notice.action && (
