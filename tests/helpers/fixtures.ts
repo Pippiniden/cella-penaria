@@ -47,6 +47,7 @@ export const part = (id: string, ingredients: IngredientLine[], over: Partial<Pa
   ...meta(id),
   kind: 'ソース',
   name: id,
+  servings: null,
   ingredients,
   steps: [],
   tags: {},

@@ -1,6 +1,7 @@
 import { config } from '../config';
 import type { ID, Part, Recipe } from '../data/types';
 import { defaultSelection, type Selection } from './compose';
+import { partForRecipe } from './scaling';
 
 // 組み合わせの展開。docs/spec.md > ロジック仕様 > 組み合わせの展開
 
@@ -28,11 +29,12 @@ export function expandSelections(recipe: Recipe, limit: number = config.maxCombi
   return result.map((r) => r.selection);
 }
 
-/** 選んでいるパーツ（スロット順） */
+/** 選んでいるパーツ（スロット順）。材料はレシピの人数分に換算してある */
 export function selectedParts(recipe: Recipe, parts: Map<ID, Part>, selection: Selection): Part[] {
   return recipe.slots.flatMap((s) => {
     const id = selection[s.id];
-    return id ? (parts.get(id) ?? []) : [];
+    const part = id ? parts.get(id) : undefined;
+    return part ? [partForRecipe(part, recipe)] : [];
   });
 }
 

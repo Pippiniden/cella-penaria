@@ -7,6 +7,7 @@ const WAYS = [
   { to: '/edit/recipe/new', title: '自分で書く', note: '材料欄と手順は、まとめて貼り付けられます' },
   { to: '/recipes/import', title: 'Claude に作ってもらう', note: 'レシピの文章や URL から、「なぜ？」つきで取り込みます' },
   { to: '/edit/part/new', title: 'ソースなどのパーツを作る', note: 'いくつかの料理で使い回せます' },
+  { to: '/recipes/import?for=parts', title: 'ソースを Claude に調べてもらう', note: '定番のソースから選んで、まとめて登録できます' },
 ];
 
 export function AddRecipeSheet({ onClose }: { onClose: () => void }) {

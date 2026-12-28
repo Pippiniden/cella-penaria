@@ -11,6 +11,8 @@ export const config = {
   },
   /** 作り置きの期限の初期値（今日からの日数）。画面仕様 > 作った確認シート */
   leftoverShelfLifeDays: 2,
+  /** 新しいレシピとパーツの人数 */
+  defaultServings: 2,
   /** 分量の丸め。ロジック仕様 > 分量の換算 */
   scaling: {
     /** g・ml の刻み。これより少ない量は 1 刻み */

@@ -137,6 +137,8 @@ export interface Part extends SyncMeta {
   /** 'ソース' | 'トッピング' など */
   kind: string;
   name: string;
+  /** 材料が何人分か。使うレシピの人数に合わせて換算する。null＝使うレシピの人数分とみなす */
+  servings: number | null;
   ingredients: IngredientLine[];
   steps: Step[];
   tags: Tags;

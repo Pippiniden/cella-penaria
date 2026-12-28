@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { db } from '../../../data/db';
 import { alive } from '../../../data/repos/base';
-import { GroupTitle } from '../../components/controls';
+import { Button, GroupTitle } from '../../components/controls';
 import { EmptyState } from '../../components/EmptyState';
 import { IconPlus } from '../../components/icons';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -11,6 +11,10 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 
 export function PartsScreen() {
   const parts = useLiveQuery(async () => alive(await db.parts.toArray()), []);
+  const navigate = useNavigate();
+  const ask = (
+    <Button onClick={() => void navigate('/recipes/import?for=parts')}>Claude に調べてもらう</Button>
+  );
   const kinds = [...new Set((parts ?? []).map((p) => p.kind))].sort((a, b) => a.localeCompare(b, 'ja'));
   return (
     <>
@@ -25,7 +29,7 @@ export function PartsScreen() {
       />
       <div className="mx-auto max-w-xl px-4 pb-10">
         {parts?.length === 0 && (
-          <EmptyState message="いくつかのレシピで使い回すソースやトッピングを、ここに登録できます" />
+          <EmptyState message="いくつかのレシピで使い回すソースやトッピングを、ここに登録できます" action={ask} />
         )}
         {kinds.map((kind) => (
           <section key={kind}>
@@ -44,6 +48,7 @@ export function PartsScreen() {
             </ul>
           </section>
         ))}
+        {kinds.length > 0 && <div className="pt-6">{ask}</div>}
       </div>
     </>
   );

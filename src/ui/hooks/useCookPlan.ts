@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import type { ID, Recipe } from '../../data/types';
 import type { Selection } from '../../domain/compose';
 import { matchRecipe } from '../../domain/matching';
+import { swappableParts } from '../../domain/swap';
 import type { RecipeBook } from './useRecipeBook';
 
 /** 選んでいる組み合わせと人数。画面の履歴に持つので、調理モードから戻っても残る */
@@ -23,7 +24,8 @@ export function useCookPlan(recipe: Recipe, book: RecipeBook) {
     state.selection &&
     recipe.slots.every((s) => {
       const id = state.selection?.[s.id];
-      return id === null ? s.allowNone : id !== undefined && s.optionPartIds.includes(id);
+      // 登録した選択肢のほかに、同じ種類のパーツも今回だけ使える
+      return id === null ? s.allowNone : id !== undefined && swappableParts(s, book.parts).some((p) => p.id === id);
     });
   const selection = valid && state.selection ? state.selection : best;
   const servings = state.servings ?? recipe.servings;

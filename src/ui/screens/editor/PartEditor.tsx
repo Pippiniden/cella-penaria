@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { config } from '../../../config';
 import { db } from '../../../data/db';
 import { alive, newId } from '../../../data/repos/base';
 import { commit } from '../../../data/repos/commit';
@@ -10,7 +11,7 @@ import { blankPart, cleanPart, usedIngredientIds } from '../../../domain/draft';
 import { toKey } from '../../../domain/normalize';
 import { registrations } from '../../actions/stock';
 import { Confirm, LeaveGuard } from '../../components/Confirm';
-import { ActionBar, Button, Chip, Field, Section, TextInput } from '../../components/controls';
+import { ActionBar, Button, Chip, Field, Section, Stepper, TextInput } from '../../components/controls';
 import { EmptyState } from '../../components/EmptyState';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { Sheet } from '../../components/Sheet';
@@ -100,6 +101,19 @@ function PartForm({
         </div>
       </Field>
       <Section title="材料">
+        {draft.servings === null ? (
+          <div className="pb-3">
+            <p className="text-sm text-muted">何人分か決まっていないので、使うレシピの人数分とみなしています。</p>
+            <Button variant="plain" className="px-0!" onClick={() => set({ servings: config.defaultServings })}>
+              何人分かを決める
+            </Button>
+          </div>
+        ) : (
+          <div className="pb-3">
+            <Stepper label="材料の人数" value={draft.servings} min={1} suffix="人分" onChange={(n) => set({ servings: n })} />
+            <p className="pt-1 text-sm text-muted">人数の違うレシピで使うときは、換算して表示します</p>
+          </div>
+        )}
         <LinesEditor lines={draft.ingredients} ingredients={ingredients} onChange={(l) => set({ ingredients: l })} />
       </Section>
       <Section title="手順">
@@ -119,6 +133,7 @@ function PartForm({
 export function PartEditorSheet({
   part,
   kind,
+  servings,
   axes,
   onClose,
   onSaved,
@@ -126,11 +141,13 @@ export function PartEditorSheet({
   /** null なら新しく作る */
   part: Part | null;
   kind: string;
+  /** 新しく作るときの人数 */
+  servings: number;
   axes: TagAxis[];
   onClose: () => void;
   onSaved: (p: Part) => void;
 }) {
-  const [initial] = useState(() => part ?? blankPart(newId(), kind));
+  const [initial] = useState(() => part ?? blankPart(newId(), kind, servings));
   const { draft, setDraft, error, ingredients, save, dirty } = usePartDraft(initial);
   const [confirming, setConfirming] = useState(false);
   return (

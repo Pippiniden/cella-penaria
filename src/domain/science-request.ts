@@ -1,4 +1,5 @@
-import type { IngredientLine, Part, Recipe, Step, TagAxis } from '../data/types';
+import type { ID, IngredientLine, Part, Recipe, Step, TagAxis } from '../data/types';
+import { config } from '../config';
 import { baseSteps } from './science';
 
 // Claude に貼り付ける依頼文を作る。docs/spec.md > Claude 連携 > 依頼文
@@ -75,17 +76,102 @@ ${parts
   .join('')}`;
 }
 
-/** レシピごと取り込むときの依頼文。形式はスキルに書いてある。タグは編集できるので、今の値を添える */
-export function buildRecipeRequest(axes: TagAxis[]): string {
-  const tags = axes
-    .filter((a) => a.valueSource === 'manual')
-    .map((a) => `- ${a.name}：${a.values.map((v) => v.name).join('、')}`)
+/** 依頼文に添える、今のアプリの中身 */
+export interface RequestContext {
+  axes: TagAxis[];
+  /** 登録済みのパーツ */
+  parts: Part[];
+  nameOf: (ingredientId: ID) => string;
+  /** 家にある食材の名前 */
+  onHand: string[];
+}
+
+const tagTable = (axes: TagAxis[]) =>
+  axes.map((a) => `- ${a.name}：${a.values.map((v) => v.name).join('、')}`).join('\n');
+
+/** 登録済みのパーツの一覧。中身は、同じものか見分けられるように材料の名前だけを添える */
+function partTable({ parts, nameOf }: RequestContext): string {
+  const kinds = [...new Set(parts.map((p) => p.kind))];
+  return kinds
+    .flatMap((kind) => parts.filter((p) => p.kind === kind).sort((a, b) => a.name.localeCompare(b.name, 'ja')))
+    .map((p) => {
+      const names = [...new Set(p.ingredients.map((l) => nameOf(l.ingredientId)))].join('、');
+      return `- ${p.kind}「${p.name}」${names === '' ? '' : `：${names}`}`;
+    })
     .join('\n');
-  return `recipe-science-breakdown のスキルを使って、次のレシピを Cella Penaria に取り込む JSON（type: "recipe"、科学メモつき）にしてください。
+}
 
-タグは次の値だけを使ってください（スキルの表と違うときは、こちらを優先）。
-${tags}
+/** 使わない見出しを残さないように、中身のある節だけをつなぐ */
+const sections = (rows: (string | false)[]) => rows.filter((r) => r !== false).join('\n\n');
 
-レシピ：
+/**
+ * レシピごと取り込むときの依頼文。形式はスキルに書いてある。
+ * タグは編集できるので今の値を、ソースなどは使い回せるように登録済みの一覧を添える。
+ */
+export function buildRecipeRequest(ctx: RequestContext): string {
+  return `${sections([
+    `recipe-science-breakdown のスキルを使って、次のレシピを Cella Penaria に取り込む JSON（type: "recipe"、科学メモつき）にしてください。`,
+    `タグは次の値だけを使ってください（スキルの表と違うときは、こちらを優先）。
+${tagTable(ctx.axes.filter((a) => a.valueSource === 'manual'))}`,
+    ctx.parts.length > 0 &&
+      `アプリには、使い回せるパーツが登録してあります。切り替え（slots）を作るときは、先にこの中から選んでください。
+- この料理に合うものだけを options に入れる。中身は書かず、{ "kind": "${ctx.parts[0]?.kind ?? ''}", "name": "${ctx.parts[0]?.name ?? ''}" } のように種類と名前だけにする（一覧の書き方のまま）
+- もとのレシピのソースが登録済みのものとほぼ同じなら、新しく作らずにそれを使う。違うなら新しいパーツとして中身も書き、default にする
+- 焼くだけ・ゆでるだけの料理なら、もとのレシピにソースがなくても、合うものを選べるように切り替えを作る。煮込みのように味が決まっている料理には作らない
+
+登録済みのパーツ：
+${partTable(ctx)}`,
+    ctx.onHand.length > 0 &&
+      `家にあるもの（切り替えの選択肢と、代わりの食材を考えるときの参考。もとのレシピの材料は変えない）：
+${ctx.onHand.join('、')}`,
+    'レシピ：',
+  ])}
+`;
+}
+
+const PARTS_EXAMPLE = `{
+  "format": "cella-penaria",
+  "version": 1,
+  "type": "parts",
+  "parts": [
+    {
+      "kind": "ソース",
+      "name": "トマトソース",
+      "servings": ${config.defaultServings},
+      "tags": { "気分": ["さっぱり"], "ジャンル": ["イタリアン"] },
+      "ingredients": [
+        { "name": "トマト缶", "text": "1/2缶", "amount": 0.5, "unit": "缶", "optional": false },
+        { "name": "塩", "text": "少々", "amount": null, "unit": null, "optional": false }
+      ],
+      "steps": [
+        { "text": "トマト缶を加え、つぶしながら中火で5分煮詰める", "minutes": 5 }
+      ],
+      "science": null
+    }
+  ]
+}`;
+
+/** ソースなどのパーツだけを調べてもらう依頼文。スキルがなくても答えられるように、形も含める */
+export function buildPartsRequest(ctx: RequestContext, wanted: string[]): string {
+  return `${sections([
+    `最後の「作ってほしいもの」を、いろいろな肉や魚に使い回せるパーツとして調べ、Cella Penaria に取り込む JSON にしてください。
+答えは次の形の JSON を1つのコードブロックで、省略せずに出してください（recipe-science-breakdown のスキルがあれば、材料と手順の書き方はそれに合わせる）。`,
+    PARTS_EXAMPLE,
+    `- 分量と作り方は、検索で複数のレシピを確かめて決める。文章は写さず、自分の言葉で短く書く
+- 分量はどれも${config.defaultServings}人分（servings: ${config.defaultServings}）にそろえる。アプリがレシピの人数に換算する
+- 手順はソースの分だけを書く。何に合わせても通じるように、肉や魚の名前は出さず「主材料を焼いたフライパンで」のように書く
+- 材料は日本のスーパーで買えるもの。手に入りにくいものは、代わりのもので組み立てる。name は食材名だけ、分量は text に書き、数えられるものは amount と unit も入れる
+- なくても成り立つ材料は optional を true にする
+- science は null でよい（あとからアプリで付けられる）`,
+    `タグは次の値だけを使う（当てはまらない軸は書かない）。
+${tagTable(ctx.axes.filter((a) => a.valueSource === 'manual' && a.partTaggable))}`,
+    ctx.parts.length > 0 &&
+      `登録済みのパーツ（同じものは作らない）：
+${partTable(ctx)}`,
+    ctx.onHand.length > 0 &&
+      `家にあるもの（材料に幅があるときは、これで作れるほうを選ぶ。味が変わるほどの置き換えはしない）：
+${ctx.onHand.join('、')}`,
+    `作ってほしいもの：${wanted.map((w) => `\n- ${w}`).join('')}`,
+  ])}
 `;
 }

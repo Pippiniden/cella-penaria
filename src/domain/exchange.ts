@@ -49,11 +49,16 @@ export type ParsedTags = Record<string, string[]>;
 export interface ParsedOption {
   kind: string;
   name: string;
+  /** 材料が何人分か。書いてなければ null */
+  servings: number | null;
   tags: ParsedTags;
   ingredients: ParsedLine[];
   steps: ParsedStep[];
   science: ParsedScience | null;
 }
+
+/** 種類と名前だけの選択肢は、登録済みのパーツを指す */
+export const isReference = (o: ParsedOption): boolean => o.ingredients.length === 0 && o.steps.length === 0;
 
 export interface ParsedSlot {
   name: string;
@@ -78,6 +83,7 @@ export interface ParsedRecipe {
 
 export type Exchange =
   | { type: 'recipe'; recipe: ParsedRecipe }
+  | { type: 'parts'; parts: ParsedOption[] }
   | {
       type: 'science';
       name: string;
@@ -247,20 +253,24 @@ class Reader {
     };
   }
 
+  part(p: Obj, where: string, defaultKind: string): ParsedOption {
+    const steps = this.steps(p, where);
+    return {
+      kind: this.str(p, 'kind', where) || defaultKind,
+      name: this.str(p, 'name', where, true),
+      servings: this.num(p, 'servings') || null,
+      tags: this.tags(p),
+      ingredients: this.lines(p, where),
+      steps,
+      science: this.science(p.science, where, steps.length),
+    };
+  }
+
   slot(s: Obj, i: number, stepCount: number): ParsedSlot {
     const where = `切り替え${i + 1}`;
-    const options = this.list(s, 'options', where).map((p, j): ParsedOption => {
-      const pw = `${where}の選択肢${j + 1}`;
-      const steps = this.steps(p, pw);
-      return {
-        kind: this.str(p, 'kind', pw) || this.str(s, 'name', where),
-        name: this.str(p, 'name', pw, true),
-        tags: this.tags(p),
-        ingredients: this.lines(p, pw),
-        steps,
-        science: this.science(p.science, pw, steps.length),
-      };
-    });
+    const options = this.list(s, 'options', where).map((p, j) =>
+      this.part(p, `${where}の選択肢${j + 1}`, this.str(s, 'name', where)),
+    );
     if (options.length === 0) this.errors.push(`${where}に選択肢（options）がありません`);
     const after = this.num(s, 'after');
     return {
@@ -290,6 +300,11 @@ export function parseExchange(text: string): ExchangeResult {
   if (root.type === 'recipe') {
     if (isObj(root.recipe)) data = { type: 'recipe', recipe: r.recipe(root.recipe) };
     else r.errors.push('recipe がありません');
+  } else if (root.type === 'parts') {
+    const parts = r.list(root, 'parts', 'データ').map((p, i) => r.part(p, `パーツ${i + 1}`, 'ソース'));
+    for (const p of parts) if (p.name && isReference(p)) r.errors.push(`「${p.name}」に材料も手順もありません`);
+    if (parts.length === 0 && r.errors.length === 0) r.errors.push('パーツ（parts）がありません');
+    data = { type: 'parts', parts };
   } else if (root.type === 'science') {
     const science = r.science(root.science, 'レシピ', null);
     const parts = r.list(root, 'parts', 'データ').flatMap((p, i) => {
@@ -299,7 +314,7 @@ export function parseExchange(text: string): ExchangeResult {
     if (!science && parts.length === 0 && r.errors.length === 0) r.errors.push('科学メモ（science）がありません');
     data = { type: 'science', name: r.str(root, 'name', 'データ'), science, parts };
   } else {
-    r.errors.push('type は recipe か science にしてください');
+    r.errors.push('type は recipe・parts・science のどれかにしてください');
   }
   return data && r.errors.length === 0 ? { ok: true, data } : { ok: false, errors: r.errors };
 }

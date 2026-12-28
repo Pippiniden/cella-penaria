@@ -1,5 +1,5 @@
 import { config } from '../config';
-import type { IngredientLine } from '../data/types';
+import type { IngredientLine, Part, Recipe } from '../data/types';
 
 // 分量の換算。docs/spec.md > ロジック仕様 > 分量の換算
 
@@ -41,4 +41,17 @@ export function lineText(line: Pick<IngredientLine, 'displayText' | 'amount' | '
     return line.displayText === '' ? '' : `${line.displayText} ×${Math.round(k * 10) / 10}`;
   }
   return amountText(roundAmount(line.amount * k, line.unit), line.unit);
+}
+
+/** パーツの材料を、使うレシピの人数分に換算する。人数が同じか、決まっていなければそのまま */
+export function partForRecipe(part: Part, recipe: Pick<Recipe, 'servings'>): Part {
+  if (part.servings === null || part.servings === recipe.servings) return part;
+  const f = recipe.servings / part.servings;
+  return {
+    ...part,
+    ingredients: part.ingredients.map((l) =>
+      // 「少々」などは人数で変えない
+      l.amount === null ? l : { ...l, amount: l.amount * f, displayText: lineText(l, f) },
+    ),
+  };
 }

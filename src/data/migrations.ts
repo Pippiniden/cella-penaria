@@ -7,7 +7,7 @@ import type { SyncedStore } from './types';
 // 注意: boolean はインデックスにできない（IndexedDB のキーにならない）。
 
 /** 同期ファイル（data.json）の形式のバージョン。保存する形を変えたら 1 上げる */
-export const DATA_SCHEMA_VERSION = 2;
+export const DATA_SCHEMA_VERSION = 3;
 
 type Row = Record<string, unknown>;
 
@@ -19,6 +19,10 @@ export function upgradeRecord(store: SyncedStore, row: Row, fromVersion: number)
     if (store === 'recipes' || store === 'parts') r = { science: null, ...r };
     if (store === 'stock') r = { endReason: null, ...r };
     if (store === 'shopping') r = { addedAt: r.updatedAt ?? 0, ...r };
+  }
+  if (fromVersion < 3) {
+    // v3: パーツが何人分か。前からあるものは分からないので null（使うレシピの人数分とみなす）
+    if (store === 'parts') r = { servings: null, ...r };
   }
   return r;
 }
@@ -51,5 +55,14 @@ export function applyMigrations(db: Dexie): void {
           ref.value = upgradeRecord(store, row, 1);
         });
     }
+  });
+
+  db.version(3).upgrade(async (tx) => {
+    await tx
+      .table('parts')
+      .toCollection()
+      .modify((row: Row, ref) => {
+        ref.value = upgradeRecord('parts', row, 2);
+      });
   });
 }

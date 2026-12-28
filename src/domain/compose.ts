@@ -1,4 +1,5 @@
 import type { ID, IngredientLine, Part, Recipe, Slot, Step } from '../data/types';
+import { partForRecipe } from './scaling';
 
 // 選んだパーツを差し込んで、材料と手順を組み立てる。
 // docs/spec.md > ロジック仕様 > レシピの組み立て
@@ -28,7 +29,8 @@ export interface Composed {
 export function composeRecipe(recipe: Recipe, parts: Map<ID, Part>, selection: Selection): Composed {
   const chosen = (slot: Slot): Part | null => {
     const id = selection[slot.id];
-    return id ? (parts.get(id) ?? null) : null;
+    const part = id ? parts.get(id) : undefined;
+    return part ? partForRecipe(part, recipe) : null;
   };
 
   const blocks: StepBlock[] = [];

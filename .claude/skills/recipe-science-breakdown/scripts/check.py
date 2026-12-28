@@ -198,6 +198,9 @@ class Checker:
             if s.get("default") and s["default"] not in names:
                 self.hints.append(f"切り替え「{s.get('name')}」: default が options の名前と合わない")
             for o in s.get("options") or []:
+                if is_reference(o):
+                    self.info.append(f"登録済みのパーツとして探す: {o.get('kind') or s.get('name')}「{o.get('name')}」(一覧の名前と同じか確かめる)")
+                    continue
                 self.owner(o, f"パーツ「{o.get('name')}」")
                 if o.get("name") == (s.get("default") or (names[0] if names else None)):
                     options.append(o)
@@ -208,6 +211,32 @@ class Checker:
             self.hints.append(f"{'、'.join(meat)}: 火が通ったかの見分け方がどこにもない")
         self.numbers(r, options)
 
+    def parts(self, rows):
+        """ソースなどだけのデータ"""
+        if not rows:
+            self.errors.append("parts がない")
+        for p in rows:
+            where = f"パーツ「{p.get('name')}」"
+            if not p.get("name"):
+                self.errors.append("名前のないパーツがある")
+            if is_reference(p):
+                self.errors.append(f"{where}: 材料も手順もない")
+            if p.get("servings") != 2:
+                self.hints.append(f"{where}: servings を2にそろえる(今は {p.get('servings')})")
+            if any(l.get("substitute") for l in p.get("ingredients") or []):
+                self.hints.append(f"{where}: substitute は取り込まれない")
+            text = "".join(s.get("text") or "" for s in p.get("steps") or [])
+            m = re.search(r"(鶏|豚|牛(?!乳)|鮭|たら|さば|えび)[^、。]{0,4}(を|の)", text)
+            if m:
+                self.hints.append(f"{where}: 手順に「{m.group(0)}」がある。何に合わせても通じるように「主材料」と書く")
+            self.owner(p, where)
+            self.numbers({"servings": p.get("servings") or 2}, [p])
+
+
+def is_reference(option):
+    """種類と名前だけの選択肢は、アプリに登録済みのパーツを指す"""
+    return not option.get("ingredients") and not option.get("steps")
+
 
 def main():
     d = load(sys.argv[1] if len(sys.argv) > 1 else "-")
@@ -216,6 +245,8 @@ def main():
         c.errors.append('format が "cella-penaria" ではない')
     if d.get("type") == "recipe" and isinstance(d.get("recipe"), dict):
         c.recipe(d["recipe"])
+    elif d.get("type") == "parts":
+        c.parts(d.get("parts") or [])
     elif d.get("type") == "science":
         if not d.get("name"):
             c.errors.append("name(レシピ名)がない")
@@ -225,7 +256,7 @@ def main():
         for p in d.get("parts") or []:
             c.science(p.get("science"), f"パーツ「{p.get('name')}」", None)
     else:
-        c.errors.append("type は recipe か science")
+        c.errors.append("type は recipe か parts か science")
     for label, rows in (("取り込めない", c.errors), ("直す候補", c.hints), ("参考", c.info)):
         for row in rows:
             print(f"{label}: {row}")

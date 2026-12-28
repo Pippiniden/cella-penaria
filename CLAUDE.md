@@ -45,6 +45,7 @@ src/
     seed.ts     初期データ（固定ID・updatedAt=0）
     catalog.ts  食材カタログ（未登録の食材の候補と初期値。固定ID）
     food-links.ts カタログの食材と成分表の対応、単位の重さ
+    sauce-ideas.ts 定番ソースの候補（名前だけ。Claude に調べてもらうときに選ぶ）
     repos/      読み書き。updatedAt と deviceId の付与はここだけ。まとめて書くのは commit、取り消しは revert
   sync/         マージ、エクスポート・インポート、Google Drive 同期（フェーズ4）
   media/        画像の縮小・WebP 変換（process-image）、保存と読み出し（images）
@@ -80,6 +81,9 @@ tests/          domain・data・sync のテスト
 | 栄養の表示項目を増やす | tools/build-foods/parse.mjs → public/foods.json → src/domain/nutrition → src/ui/screens/recipe-detail/NutritionPanel | 栄養計算、成分表データ変換仕様 | src/data/types の Food |
 | 作ったときの在庫の減らし方 | src/domain/deduction、src/ui/components/CookedSheet | 作ったときの在庫減算 | 記録は src/ui/actions/cook。元に戻すの一括取り消し |
 | 材料欄の読み取り（貼り付け、分量の書き方） | src/domain/line-parse | 材料の行の読み取り | tests/domain/amounts |
+| あるもので作れるソースへの入れ替え | src/domain/swap、src/ui/screens/recipe-detail/SlotField | 入れ替えの候補、レシピ詳細 | 常備品の一覧は src/data/catalog の stapleIds。tests/domain/swap |
+| パーツの人数の換算 | src/domain/scaling の partForRecipe | レシピの組み立て | 材料の一覧・栄養・在庫の減算に効く |
+| 定番ソースの候補 | src/data/sauce-ideas | 定番ソースの候補 | src/ui/screens/recipes/SauceIdeas |
 | 調理モードで手順に添える材料 | src/domain/step-ingredients | 手順に出てくる食材 | tests/domain/step-ingredients |
 | 調理モードの表示、タイマー | src/ui/screens/cook、src/platform/beep | 調理モード | ― |
 | レシピ・パーツの編集画面 | src/ui/screens/editor | エディタ | 空の下書き・保存前の掃除は src/domain/draft |
@@ -90,7 +94,7 @@ tests/          domain・data・sync のテスト
 | 食材の候補、期限目安の初期値 | src/data/catalog | 食材カタログ | ID は変えない。登録済みの食材には効かない |
 | 在庫への追加のしかた、よく使う食材 | src/domain/stock-changes | 在庫への追加 | src/ui/actions/stock |
 | 手順ごとの科学メモの見せ方 | src/ui/screens/recipe-detail/ScienceStageCard、src/domain/science | 科学メモ、レシピ詳細 | ― |
-| Claude に渡す依頼文 | src/domain/science-request | 依頼文 | 受け渡し形式 |
+| Claude に渡す依頼文（渡す情報：タグ、登録済みのパーツ、家にあるもの） | src/domain/science-request | 依頼文 | 受け渡し形式 |
 | 科学考証の手順、値や通説の資料 | .claude/skills/recipe-science-breakdown（SKILL.md、references/science-notes.md） | Claude 連携 | 値を足すときは出典を付ける。アカウント側のスキルの更新が要る |
 | Claude の答えの形（JSON） | src/domain/exchange → src/domain/recipe-build → スキルの references/app-json.md と scripts/check.py → science-request | 受け渡し形式 | 下のルール12、tests/domain/skill |
 | パーツの差し込み方 | src/domain/compose | レシピの組み立て | 科学メモの手順番号 |

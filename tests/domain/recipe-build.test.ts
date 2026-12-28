@@ -3,11 +3,18 @@ import { catalog } from '../../src/data/catalog';
 import { seedTagAxes } from '../../src/data/seed';
 import type { Part, Recipe } from '../../src/data/types';
 import { composeRecipe, defaultSelection } from '../../src/domain/compose';
-import type { ParsedRecipe, ParsedScience } from '../../src/domain/exchange';
+import { sauceFamilies } from '../../src/data/sauce-ideas';
+import { parseExchange, type ParsedOption, type ParsedRecipe, type ParsedScience } from '../../src/domain/exchange';
 import { newIngredient, withCatalog } from '../../src/domain/ingredients';
-import { applyScience, buildRecipe, type BuildContext } from '../../src/domain/recipe-build';
+import { applyScience, buildParts, buildRecipe, type BuildContext } from '../../src/domain/recipe-build';
 import { baseSteps, isStageStale, stageRangeLabel, stagesByLastStep } from '../../src/domain/science';
-import { buildRecipeRequest, buildScienceRequest } from '../../src/domain/science-request';
+import {
+  buildPartsRequest,
+  buildRecipeRequest,
+  buildScienceRequest,
+  type RequestContext,
+} from '../../src/domain/science-request';
+import { line as fixtureLine, part } from '../helpers/fixtures';
 
 const line = (name: string, text = '') => ({ name, text, amount: null, unit: null, optional: false, substitute: null });
 const step = (text: string) => ({ text, minutes: null });
@@ -31,6 +38,7 @@ const science = (steps: number[][]): ParsedScience => ({
 const option = (name: string) => ({
   kind: 'ソース',
   name,
+  servings: null,
   tags: { 気分: ['さっぱり'], 主役: ['肉'] },
   ingredients: [line('トマト缶', '1/2缶')],
   steps: [step('煮詰める')],
@@ -169,10 +177,80 @@ describe('科学メモ', () => {
   });
 });
 
-describe('レシピごと取り込む依頼文', () => {
-  it('今のタグの値を添える（所要時間から決まる軸は除く）', () => {
-    const text = buildRecipeRequest(seedTagAxes);
+describe('登録済みのパーツを使った取り込み', () => {
+  const tomato = part('p-tomato', [], { name: 'トマトソース' });
+  const reference = (name: string, kind = 'ソース') => ({ ...option(name), kind, ingredients: [], steps: [] });
+  const withOptions = (...options: ParsedOption[]): ParsedRecipe => ({
+    ...parsed,
+    slots: [{ name: 'ソース', after: 2, allowNone: false, default: 'トマトソース', options }],
+  });
+
+  it('種類と名前だけの選択肢は、登録済みのものにつなぐ', () => {
+    const d = buildRecipe(withOptions(reference('トマトソース'), option('きのこ')), ctx({ parts: [tomato] }));
+    expect(d.reusedParts).toEqual([tomato]);
+    expect(d.newParts.map((p) => [p.name, p.servings])).toEqual([['きのこ', 2]]);
+    expect(d.recipe.slots[0]).toMatchObject({ optionPartIds: ['p-tomato', d.newParts[0]?.id], defaultPartId: 'p-tomato' });
+  });
+
+  it('種類の書き方が違っても、名前だけの選択肢なら見つける', () => {
+    const d = buildRecipe(withOptions(reference('トマトソース', '仕上げ')), ctx({ parts: [tomato] }));
+    expect(d.reusedParts).toEqual([tomato]);
+  });
+
+  it('見つからないものは空のパーツを作らずに知らせ、選択肢がなくなった切り替えは入れない', () => {
+    const d = buildRecipe(withOptions(reference('幻のソース')), ctx());
+    expect(d).toMatchObject({ missingParts: ['幻のソース'], newParts: [] });
+    expect(d.recipe.slots).toEqual([]);
+    expect(d.recipe.entries.every((e) => e.type === 'step')).toBe(true);
+  });
+
+  it('パーツだけの取り込みは、登録済みのものと重複を除く', () => {
+    const d = buildParts(
+      [option('トマトソース'), option('きのこ'), { ...option('きのこ'), servings: 4 }, { ...option('バター'), servings: 4 }],
+      ctx({ parts: [tomato] }),
+    );
+    expect(d.skipped).toEqual([tomato]);
+    expect(d.newParts.map((p) => [p.name, p.servings])).toEqual([['きのこ', 2], ['バター', 4]]);
+  });
+});
+
+describe('取り込みの依頼文', () => {
+  const context: RequestContext = {
+    axes: seedTagAxes,
+    parts: [part('a', [fixtureLine('トマト缶'), fixtureLine('にんにく')], { name: 'トマトソース' })],
+    nameOf: (id) => id,
+    onHand: ['卵', '牛乳'],
+  };
+
+  it('レシピ：今のタグの値を添える（所要時間から決まる軸は除く）', () => {
+    const text = buildRecipeRequest(context);
     expect(text).toContain('- 気分：さっぱり、ふつう、こってり');
     expect(text).not.toContain('じっくり');
+  });
+
+  it('レシピ：登録済みのパーツと、家にあるものを渡す。なければその節ごと省く', () => {
+    const text = buildRecipeRequest(context);
+    expect(text).toContain('- ソース「トマトソース」：トマト缶、にんにく');
+    expect(text).toContain('{ "kind": "ソース", "name": "トマトソース" }');
+    expect(text).toContain('卵、牛乳');
+    expect(text.trimEnd().endsWith('レシピ：')).toBe(true);
+    const empty = buildRecipeRequest({ ...context, parts: [], onHand: [] });
+    expect(empty).not.toContain('登録済み');
+    expect(empty).not.toContain('家にあるもの');
+  });
+
+  it('パーツ：形の例がそのまま読め、パーツに付けられるタグだけを添える', () => {
+    const text = buildPartsRequest(context, ['ザジキ', 'ロメスコ']);
+    expect(parseExchange(text)).toMatchObject({ ok: true, data: { type: 'parts', parts: [{ servings: 2 }] } });
+    expect(text).toContain('- 気分：');
+    expect(text).not.toContain('- 主役：');
+    expect(text).toContain('作ってほしいもの：\n- ザジキ\n- ロメスコ');
+  });
+});
+
+describe('定番ソースの候補', () => {
+  it('名前は重複しない', () => {
+    const names = sauceFamilies.flatMap((f) => f.sauces.map((s) => s.name));
+    expect(new Set(names).size).toBe(names.length);
   });
 });

@@ -12,7 +12,17 @@ import type {
   TagAxis,
   Tags,
 } from '../data/types';
-import type { Exchange, ParsedLine, ParsedRecipe, ParsedScience, ParsedStep, ParsedTags } from './exchange';
+import { isReference } from './exchange';
+import type {
+  Exchange,
+  ParsedLine,
+  ParsedOption,
+  ParsedRecipe,
+  ParsedScience,
+  ParsedStep,
+  ParsedTags,
+} from './exchange';
+import { config } from '../config';
 import { findIngredient } from './ingredients';
 import { toKey } from './normalize';
 import { baseSteps, stepsFingerprint } from './science';
@@ -37,6 +47,8 @@ export interface RecipeDraft {
   newParts: Part[];
   /** 同じ種類・名前のパーツが既にあるので、それを使う */
   reusedParts: Part[];
+  /** 名前だけで指しているのに、登録されていないパーツ（選択肢に入れない） */
+  missingParts: string[];
   /** この取り込みで食材マスタに登録するもの */
   newIngredients: Ingredient[];
   /** タグ軸にない値（取り込まない） */
@@ -79,69 +91,113 @@ function buildTags(tags: ParsedTags, axes: TagAxis[], unknown: Set<string>): Tag
   return result;
 }
 
-export function buildRecipe(parsed: ParsedRecipe, ctx: BuildContext): RecipeDraft {
+/** 食材・タグ・パーツを、名前からアプリのデータに変える。1回の取り込みで使い回す */
+function createBuilder(ctx: BuildContext) {
   const newIngredients = new Map<ID, Ingredient>();
   const unknownTags = new Set<string>();
-  const newParts: Part[] = [];
-  const reusedParts: Part[] = [];
+  const partAxes = ctx.axes.filter((a) => a.partTaggable);
 
-  const overrides: Recipe['overrides'] = [];
   const ingredientOf = (name: string): Ingredient => {
     const ing = findIngredient(name, [...ctx.candidates, ...newIngredients.values()]) ?? ctx.createIngredient(name);
     if (!ctx.registeredIds.has(ing.id)) newIngredients.set(ing.id, ing);
     return ing;
   };
+  const line = (l: ParsedLine): IngredientLine => ({
+    id: ctx.newId(),
+    ingredientId: ingredientOf(l.name).id,
+    displayText: l.text || (l.amount === null ? '' : `${l.amount}${l.unit ?? ''}`),
+    amount: l.amount,
+    unit: l.unit,
+    optional: l.optional,
+  });
+  const step = (s: ParsedStep): Step => ({ id: ctx.newId(), text: s.text, minutes: s.minutes });
+  /** servings は、データに人数が書かれていないときの値 */
+  const part = (o: ParsedOption, servings: number, toLine = line): Part => {
+    const steps = o.steps.map(step);
+    return {
+      ...blankMeta(ctx.newId()),
+      kind: o.kind,
+      name: o.name,
+      servings: o.servings ?? servings,
+      ingredients: o.ingredients.map(toLine),
+      steps,
+      tags: buildTags(o.tags, partAxes, unknownTags),
+      science: o.science && buildScience(o.science, steps, ctx.newId, ctx.today),
+    };
+  };
+  return { newIngredients, unknownTags, ingredientOf, line, step, part };
+}
+
+const samePart = (parts: Part[], o: ParsedOption): Part | undefined =>
+  parts.find((p) => toKey(p.name) === toKey(o.name) && toKey(p.kind) === toKey(o.kind)) ??
+  // 名前だけで指しているときは、種類の書き方が違っても見つける
+  (isReference(o) ? parts.find((p) => toKey(p.name) === toKey(o.name)) : undefined);
+
+export interface PartsDraft {
+  newParts: Part[];
+  /** 同じ種類・名前のものが既にあるので取り込まない */
+  skipped: Part[];
+  newIngredients: Ingredient[];
+  unknownTags: string[];
+}
+
+/** ソースなどのパーツだけの取り込み */
+export function buildParts(parsed: ParsedOption[], ctx: BuildContext): PartsDraft {
+  const b = createBuilder(ctx);
+  const newParts: Part[] = [];
+  const skipped: Part[] = [];
+  for (const o of parsed) {
+    const same = samePart(ctx.parts, o);
+    if (same) skipped.push(same);
+    else if (!samePart(newParts, o)) newParts.push(b.part(o, config.defaultServings));
+  }
+  return { newParts, skipped, newIngredients: [...b.newIngredients.values()], unknownTags: [...b.unknownTags] };
+}
+
+export function buildRecipe(parsed: ParsedRecipe, ctx: BuildContext): RecipeDraft {
+  const b = createBuilder(ctx);
+  const { newIngredients, unknownTags, step } = b;
+  const newParts: Part[] = [];
+  const reusedParts: Part[] = [];
+  const missingParts: string[] = [];
+
+  const overrides: Recipe['overrides'] = [];
   const line = (l: ParsedLine): IngredientLine => {
-    const ing = ingredientOf(l.name);
-    if (l.substitute && !overrides.some((o) => o.ingredientId === ing.id)) {
-      const other = ingredientOf(l.substitute);
-      if (other.id !== ing.id) {
+    const made = b.line(l);
+    if (l.substitute && !overrides.some((o) => o.ingredientId === made.ingredientId)) {
+      const other = b.ingredientOf(l.substitute);
+      if (other.id !== made.ingredientId) {
         overrides.push({
-          ingredientId: ing.id,
+          ingredientId: made.ingredientId,
           rule: 'substitute',
           substitute: { id: ctx.newId(), items: [{ ingredientId: other.id, amountText: '' }], note: '' },
         });
       }
     }
-    return {
-      id: ctx.newId(),
-      ingredientId: ing.id,
-      displayText: l.text || (l.amount === null ? '' : `${l.amount}${l.unit ?? ''}`),
-      amount: l.amount,
-      unit: l.unit,
-      optional: l.optional,
-    };
+    return made;
   };
-  const step = (s: ParsedStep): Step => ({ id: ctx.newId(), text: s.text, minutes: s.minutes });
 
   const steps = parsed.steps.map(step);
-  const partAxes = ctx.axes.filter((a) => a.partTaggable);
 
-  const slots = parsed.slots.map((s) => {
+  const slots = parsed.slots.flatMap((s) => {
     const byName = new Map<string, ID>();
     for (const o of s.options) {
-      const same = [...ctx.parts, ...newParts].find(
-        (p) => toKey(p.name) === toKey(o.name) && toKey(p.kind) === toKey(o.kind),
-      );
+      const same = samePart([...ctx.parts, ...newParts], o);
       if (same) {
         if (ctx.parts.includes(same) && !reusedParts.includes(same)) reusedParts.push(same);
         byName.set(toKey(o.name), same.id);
         continue;
       }
-      const partSteps = o.steps.map(step);
-      const part: Part = {
-        ...blankMeta(ctx.newId()),
-        kind: o.kind,
-        name: o.name,
-        ingredients: o.ingredients.map(line),
-        steps: partSteps,
-        tags: buildTags(o.tags, partAxes, unknownTags),
-        science: o.science && buildScience(o.science, partSteps, ctx.newId, ctx.today),
-      };
+      if (isReference(o)) {
+        missingParts.push(o.name);
+        continue;
+      }
+      const part = b.part(o, parsed.servings, line);
       newParts.push(part);
       byName.set(toKey(o.name), part.id);
     }
     const optionPartIds = [...new Set(byName.values())];
+    if (optionPartIds.length === 0) return [];
     const slot: Slot = {
       id: ctx.newId(),
       name: s.name,
@@ -150,7 +206,7 @@ export function buildRecipe(parsed: ParsedRecipe, ctx: BuildContext): RecipeDraf
         (s.default ? byName.get(toKey(s.default)) : undefined) ?? (s.allowNone ? null : (optionPartIds[0] ?? null)),
       allowNone: s.allowNone,
     };
-    return { after: s.after, slot };
+    return [{ after: s.after, slot }];
   });
 
   const entries: StepEntry[] = [];
@@ -178,6 +234,7 @@ export function buildRecipe(parsed: ParsedRecipe, ctx: BuildContext): RecipeDraf
     recipe,
     newParts,
     reusedParts,
+    missingParts,
     newIngredients: [...newIngredients.values()],
     unknownTags: [...unknownTags],
   };

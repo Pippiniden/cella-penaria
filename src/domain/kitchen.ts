@@ -7,6 +7,8 @@ import { isExpiringSoon } from './expiry';
 export interface Kitchen {
   /** その食材があるか */
   has: (ingredientId: ID) => boolean;
+  /** 在庫に登録があるか（「ない」と付けたものも含む）。登録がない残量管理の食材は、has が true でも確かではない */
+  listed: (ingredientId: ID) => boolean;
   /** 食材マスタの代用ルール */
   substitutesOf: (ingredientId: ID) => Substitute[];
   /** 期限が近い（期限切れ・今日・明日）在庫のある食材 */
@@ -38,7 +40,14 @@ export function buildKitchen(stock: StockItem[], ingredients: Ingredient[], toda
       if (!items) return byId.get(id)?.tracking === 'quantity';
       return items.some(isAvailable);
     },
+    listed: (id) => rows.has(id),
     substitutesOf: (id) => byId.get(id)?.substitutes ?? [],
     expiring,
   };
+}
+
+/** 家にある食材の名前（重複なし、五十音順）。Claude への依頼文に添える。引数はどちらも、論理削除を除いたもの */
+export function onHandNames(stock: StockItem[], ingredients: Map<ID, Ingredient>): string[] {
+  const ids = stock.flatMap((s) => (s.kind === 'ingredient' && s.ingredientId !== null && isAvailable(s) ? [s.ingredientId] : []));
+  return [...new Set(ids)].flatMap((id) => ingredients.get(id)?.name ?? []).sort((a, b) => a.localeCompare(b, 'ja'));
 }

@@ -1,3 +1,4 @@
+import { config } from '../config';
 import type { ID, IngredientLine, Part, Recipe, Slot, Step, StepEntry } from '../data/types';
 
 // エディタの下書き。空のレシピ・パーツの作成と、保存前の整理。
@@ -10,7 +11,7 @@ export const blankStep = (id: ID, text = ''): Step => ({ id, text, minutes: null
 export const blankRecipe = (id: ID): Recipe => ({
   ...meta(id),
   name: '',
-  servings: 2,
+  servings: config.defaultServings,
   minutes: null,
   imageId: null,
   memo: '',
@@ -22,10 +23,11 @@ export const blankRecipe = (id: ID): Recipe => ({
   science: null,
 });
 
-export const blankPart = (id: ID, kind: string): Part => ({
+export const blankPart = (id: ID, kind: string, servings: number = config.defaultServings): Part => ({
   ...meta(id),
   kind,
   name: '',
+  servings,
   ingredients: [],
   steps: [],
   tags: {},

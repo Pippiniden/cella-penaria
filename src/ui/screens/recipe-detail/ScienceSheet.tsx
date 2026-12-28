@@ -33,8 +33,8 @@ export function ScienceSheet({ recipe, selectedParts, allParts, nameOf, onClose 
     if (text.trim() === '') return null;
     const parsed = parseExchange(text);
     if (!parsed.ok) return parsed;
-    if (parsed.data.type === 'recipe') {
-      return { ok: false, errors: ['レシピごとのデータです。レシピの一覧の「＋レシピ」から取り込んでください'] };
+    if (parsed.data.type !== 'science') {
+      return { ok: false, errors: ['科学メモのデータではありません。レシピの一覧の「＋レシピ」から取り込んでください'] };
     }
     return applyScience(parsed.data, recipe, allParts, newId, todayStr());
   }, [text, recipe, allParts]);

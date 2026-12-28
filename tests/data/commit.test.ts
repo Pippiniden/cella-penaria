@@ -75,14 +75,24 @@ describe('エクスポートとインポート', () => {
 
   it('古い形式のファイルには、増えた項目の初期値が入る', () => {
     const meta = { id: 'x', updatedAt: 5, deletedAt: null, deviceId: 'a' };
-    const f = parseDataFile(JSON.stringify({ schemaVersion: 1, records: { recipes: [meta], shopping: [meta], stock: [meta] } }));
+    const f = parseDataFile(JSON.stringify({ schemaVersion: 1, records: { recipes: [meta], parts: [meta], shopping: [meta], stock: [meta] } }));
     expect(f.records.recipes[0]).toMatchObject({ science: null });
+    expect(f.records.parts[0]).toMatchObject({ science: null, servings: null });
     expect(f.records.shopping[0]).toMatchObject({ addedAt: 5 });
     expect(f.records.stock[0]).toMatchObject({ endReason: null });
   });
 });
 
 describe('DB の更新', () => {
+  it('v2 で作った端末のパーツに、人数の項目が増える', async () => {
+    const old = new Dexie('commit-upgrade-v2');
+    old.version(2).stores({ stock: 'id', recipes: 'id', parts: 'id', shopping: 'id', settings: 'key' });
+    await old.table('parts').put({ id: 'p', updatedAt: 1, name: 'トマトソース', science: null });
+    old.close();
+    const db = freshDb('commit-upgrade-v2');
+    expect(await db.parts.get('p')).toEqual({ id: 'p', updatedAt: 1, name: 'トマトソース', science: null, servings: null });
+  });
+
   it('v1 で作った端末のデータが v2 に上がる', async () => {
     const old = new Dexie('commit-upgrade');
     old.version(1).stores({ stock: 'id', recipes: 'id', parts: 'id', shopping: 'id', settings: 'key' });

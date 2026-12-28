@@ -29,6 +29,7 @@ export function SlotsEditor({
         <SlotCard
           key={slot.id}
           slot={slot}
+          servings={recipe.servings}
           parts={parts}
           axes={axes}
           onChange={setSlot}
@@ -61,12 +62,15 @@ export function SlotsEditor({
 
 function SlotCard({
   slot,
+  servings,
   parts,
   axes,
   onChange,
   onRemove,
 }: {
   slot: Slot;
+  /** レシピの人数。新しく作るパーツの初期値 */
+  servings: number;
   parts: Map<ID, Part>;
   axes: TagAxis[];
   onChange: (s: Slot) => void;
@@ -194,6 +198,7 @@ function SlotCard({
         <PartEditorSheet
           part={editing === 'new' ? null : editing}
           kind={slot.name}
+          servings={servings}
           axes={axes}
           onClose={() => setEditing(null)}
           onSaved={(p) => {

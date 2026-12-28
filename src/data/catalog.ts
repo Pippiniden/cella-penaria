@@ -212,6 +212,9 @@ export const starterIds = [
   'cabbage', 'green-onion', 'tofu-kinu', 'natto', 'soy-sauce', 'miso',
 ].map((id) => `ing-${id}`);
 
+/** どの台所にもあるとみなす食材。在庫に登録がなくても、わざわざ確かめてもらわない */
+export const stapleIds: ReadonlySet<string> = new Set(['water', 'salt', 'sugar', 'pepper', 'oil'].map((id) => `ing-${id}`));
+
 /** カテゴリから決める、新しい食材の管理タイプと保管場所の初期値 */
 export function defaultsForCategory(categoryId: string): {
   categoryId: string;

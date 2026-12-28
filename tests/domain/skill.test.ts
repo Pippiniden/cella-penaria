@@ -4,15 +4,15 @@ import { catalog } from '../../src/data/catalog';
 import { seedTagAxes } from '../../src/data/seed';
 import { parseExchange } from '../../src/domain/exchange';
 import { findIngredient } from '../../src/domain/ingredients';
-import { buildRecipe } from '../../src/domain/recipe-build';
+import { buildParts, buildRecipe } from '../../src/domain/recipe-build';
 
 // スキルに書いた例と表が、アプリの読み取りと食い違わないことを確かめる。
 const examples = [...skill.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1] ?? '');
 
 describe('スキル recipe-science-breakdown', () => {
-  it('JSON の例は2つ（science と recipe）で、どちらもそのまま読める', () => {
+  it('JSON の例は3つ（science・recipe・parts）で、どれもそのまま読める', () => {
     const results = examples.map(parseExchange);
-    expect(results.map((r) => (r.ok ? r.data.type : r.errors))).toEqual(['science', 'recipe']);
+    expect(results.map((r) => (r.ok ? r.data.type : r.errors))).toEqual(['science', 'recipe', 'parts']);
   });
 
   it('例のレシピは、タグも材料もすべて照合できる', () => {
@@ -36,6 +36,25 @@ describe('スキル recipe-science-breakdown', () => {
     expect(draft.recipe.overrides).toMatchObject([
       { ingredientId: 'ing-chicken-thigh', rule: 'substitute', substitute: { items: [{ ingredientId: 'ing-chicken-breast' }] } },
     ]);
+  });
+
+  it('例のパーツも、タグと材料をすべて照合できる', () => {
+    const r = parseExchange(examples[2] ?? '');
+    if (!r.ok || r.data.type !== 'parts') throw new Error('パーツの例を読めない');
+    let n = 0;
+    const draft = buildParts(r.data.parts, {
+      candidates: catalog,
+      registeredIds: new Set(),
+      parts: [],
+      axes: seedTagAxes,
+      createIngredient: (name) => {
+        throw new Error(`カタログにない食材: ${name}`);
+      },
+      newId: () => `id-${n++}`,
+      today: '2026-12-29',
+    });
+    expect(draft.unknownTags).toEqual([]);
+    expect(draft.newParts).toMatchObject([{ kind: 'ソース', servings: 2 }]);
   });
 
   it('例のレシピ自身が「レシピとして自然に書く」を守っている', () => {

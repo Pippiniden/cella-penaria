@@ -6,11 +6,11 @@ import { getSetting, setSetting } from '../../../data/repos/settings';
 import type { ID, Recipe, ScienceNote, Step } from '../../../data/types';
 import { selectedParts } from '../../../domain/combinations';
 import { composeRecipe } from '../../../domain/compose';
-import { judgeIngredient } from '../../../domain/matching';
 import { baseSteps, stagesByLastStep } from '../../../domain/science';
 import { phrases } from '../../../domain/phrases';
+import { swappableParts } from '../../../domain/swap';
 import { addToShopping } from '../../actions/stock';
-import { ActionBar, Button, Chip, Field, Section, Stepper } from '../../components/controls';
+import { ActionBar, Button, Section, Stepper } from '../../components/controls';
 import { CookedSheet } from '../../components/CookedSheet';
 import { EmptyState } from '../../components/EmptyState';
 import { IconEdit, IconPot } from '../../components/icons';
@@ -22,6 +22,7 @@ import { useRecipeBook, type RecipeBook } from '../../hooks/useRecipeBook';
 import { Ingredients } from './Ingredients';
 import { NutritionPanel } from './NutritionPanel';
 import { ScienceSheet } from './ScienceSheet';
+import { SlotField } from './SlotField';
 import { StepList } from './Steps';
 
 // レシピ詳細。docs/spec.md > 画面仕様 > レシピ詳細
@@ -59,12 +60,6 @@ function Detail({ recipe, book }: { recipe: Recipe; book: RecipeBook }) {
   const lastNote = book.logs
     .filter((l) => l.recipeId === recipe.id && l.note !== '')
     .sort((a, b) => b.cookedOn.localeCompare(a.cookedOn) || b.updatedAt - a.updatedAt)[0];
-
-  /** そのパーツの材料が足りないか（チップを点線にする） */
-  const lacks = (partId: ID) =>
-    book.parts
-      .get(partId)
-      ?.ingredients.some((l) => judgeIngredient(l, recipe, book.kitchen).state === 'missing') ?? false;
 
   const shop = async (ids: ID[]) => {
     const entries = ids.flatMap((id) => {
@@ -129,31 +124,14 @@ function Detail({ recipe, book }: { recipe: Recipe; book: RecipeBook }) {
         {recipe.memo && <p className="pt-3 leading-relaxed break-words whitespace-pre-wrap">{recipe.memo}</p>}
 
         {recipe.slots.map((slot) => (
-          <Field key={slot.id} label={slot.name} group>
-            <div className="flex flex-wrap gap-x-1.5">
-              {slot.optionPartIds.map((pid) => {
-                const part = book.parts.get(pid);
-                if (!part) return null;
-                const lacking = lacks(pid);
-                return (
-                  <Chip
-                    key={pid}
-                    selected={selection[slot.id] === pid}
-                    dashed={lacking}
-                    label={lacking ? `${part.name}（足りない材料がある）` : undefined}
-                    onClick={() => select(slot.id, pid)}
-                  >
-                    {part.name}
-                  </Chip>
-                );
-              })}
-              {slot.allowNone && (
-                <Chip selected={(selection[slot.id] ?? null) === null} onClick={() => select(slot.id, null)}>
-                  なし
-                </Chip>
-              )}
-            </div>
-          </Field>
+          <SlotField
+            key={slot.id}
+            recipe={recipe}
+            slot={slot}
+            book={book}
+            selected={selection[slot.id] ?? null}
+            onSelect={(partId) => select(slot.id, partId)}
+          />
         ))}
 
         <NutritionPanel lines={ingredients.flatMap((g) => g.lines)} servings={recipe.servings} book={book} />
@@ -231,7 +209,7 @@ function Detail({ recipe, book }: { recipe: Recipe; book: RecipeBook }) {
         <ScienceSheet
           recipe={recipe}
           selectedParts={chosen}
-          allParts={recipe.slots.flatMap((s) => s.optionPartIds.flatMap((pid) => book.parts.get(pid) ?? []))}
+          allParts={recipe.slots.flatMap((s) => swappableParts(s, book.parts))}
           nameOf={(l) => book.nameOf(l.ingredientId)}
           onClose={() => setAsking(false)}
         />
