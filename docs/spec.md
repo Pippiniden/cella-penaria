@@ -510,7 +510,7 @@ DB名は `cella-penaria`。スキーマは Dexie.js の version 定義（src/dat
 
 ## Claude 連携
 
-アプリはサーバーもAPIキーも持たないため、Claude とは文章のコピーと貼り付けでやり取りする。分析のしかたと出力の形は、スキル `recipe-science-breakdown`（.claude/skills/recipe-science-breakdown/SKILL.md）に書いてある。
+アプリはサーバーもAPIキーも持たないため、Claude とは文章のコピーと貼り付けでやり取りする。分析のしかたと出力の形は、スキル `recipe-science-breakdown`（.claude/skills/recipe-science-breakdown。考証の手順は SKILL.md、出典つきの値と通説の検証は references/science-notes.md、JSON の形は references/app-json.md、機械的な点検は scripts/check.py）に書いてある。
 
 ### 依頼文
 
@@ -521,7 +521,7 @@ DB名は `cella-penaria`。スキーマは Dexie.js の version 定義（src/dat
 
 ### 受け渡し形式
 
-`{ "format": "cella-penaria", "version": 1, "type": "recipe" | "science", ... }` の JSON。項目の一覧と例はスキルに、読み取りと検証は src/domain/exchange.ts にある。両者が食い違わないことを tests/domain/skill.test.ts で確かめる。
+`{ "format": "cella-penaria", "version": 1, "type": "recipe" | "science", ... }` の JSON。項目の一覧と例はスキルの references/app-json.md に、読み取りと検証は src/domain/exchange.ts にある。両者が食い違わないことを tests/domain/skill.test.ts で確かめる。
 
 - 貼り付けた文章から JSON を探す。前後の説明文やコードブロックの囲みは無視する
 - 必要な項目がない、存在しない手順を指している、確度が決まった値でない、といった間違いは、場所を日本語で示して取り込まない

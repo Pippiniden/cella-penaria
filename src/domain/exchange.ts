@@ -1,7 +1,7 @@
 import type { Confidence } from '../data/types';
 
 // Claude との受け渡し形式（JSON）を読む。docs/spec.md > Claude 連携 > 受け渡し形式
-// 形式を変えたら .claude/skills/recipe-science-breakdown/SKILL.md と science-request.ts も直す
+// 形式を変えたら .claude/skills/recipe-science-breakdown の references/app-json.md・scripts/check.py と science-request.ts も直す
 // （tests/domain/skill.test.ts が、スキルの例を実際にここで読んで確かめている）。
 
 export const EXCHANGE_FORMAT = 'cella-penaria';

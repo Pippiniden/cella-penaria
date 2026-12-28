@@ -4,7 +4,7 @@
 「在庫 → 提案 → 調理 → 在庫の減算」のループを最少の操作で回せることを最優先にする。
 
 - 仕様: [docs/spec.md](docs/spec.md)（「仕様書の節」はこのファイルの見出し名）
-- レシピの科学分析とアプリ用 JSON の作成: スキル `recipe-science-breakdown`（.claude/skills/）
+- レシピの科学考証とアプリ用 JSON の作成: スキル `recipe-science-breakdown`（.claude/skills/）
 - 言語: 画面の文言・コメント・コミットメッセージは日本語
 
 ## コマンド
@@ -54,7 +54,7 @@ src/
 public/         manifest 用アイコン、foods.json（成分表）
 tools/build-foods/ 成分表 Excel → foods.json の変換
 tests/          domain・data・sync のテスト
-.claude/skills/recipe-science-breakdown/  レシピの科学分析と、アプリ用 JSON の作り方
+.claude/skills/recipe-science-breakdown/  SKILL.md（考証の手順）、references/science-notes.md（出典つきの値と通説の検証）、references/app-json.md（アプリ用 JSON）、scripts/check.py（JSON の点検）
 ```
 
 ## 変えたいこと → 触る場所
@@ -91,7 +91,8 @@ tests/          domain・data・sync のテスト
 | 在庫への追加のしかた、よく使う食材 | src/domain/stock-changes | 在庫への追加 | src/ui/actions/stock |
 | 手順ごとの科学メモの見せ方 | src/ui/screens/recipe-detail/ScienceStageCard、src/domain/science | 科学メモ、レシピ詳細 | ― |
 | Claude に渡す依頼文 | src/domain/science-request | 依頼文 | 受け渡し形式 |
-| Claude の答えの形（JSON） | src/domain/exchange → src/domain/recipe-build → SKILL.md → science-request | 受け渡し形式 | 下のルール12、tests/domain/skill |
+| 科学考証の手順、値や通説の資料 | .claude/skills/recipe-science-breakdown（SKILL.md、references/science-notes.md） | Claude 連携 | 値を足すときは出典を付ける。アカウント側のスキルの更新が要る |
+| Claude の答えの形（JSON） | src/domain/exchange → src/domain/recipe-build → スキルの references/app-json.md と scripts/check.py → science-request | 受け渡し形式 | 下のルール12、tests/domain/skill |
 | パーツの差し込み方 | src/domain/compose | レシピの組み立て | 科学メモの手順番号 |
 | 初期の保管場所・カテゴリ・タグ | src/data/seed | 初期データ | 既に使っている端末には入らない |
 | 1つの画面の表示・配置・操作 | src/ui/screens/画面名 | 画面仕様の該当画面 | ― |
@@ -122,7 +123,7 @@ tests/          domain・data・sync のテスト
 9. 初期データとカタログの ID は固定値にし、あとから変えない（端末ごとに投入したものが同期で二重にならないように）
 10. 日付は 'YYYY-MM-DD' の文字列で扱い、計算は src/domain/date を使う
 11. IndexedDB では boolean をインデックスにできない。checked などは読み込んでから絞り込む
-12. Claude との受け渡し形式を変えたら、exchange・SKILL.md・science-request を同時に変える。タグ軸の初期値を変えたら SKILL.md のタグの表も直す（どちらも tests/domain/skill が確かめる）。利用者のアカウントに登録されたスキルは別の写しなので、更新が必要なことを伝える
+12. Claude との受け渡し形式を変えたら、exchange・スキルの references/app-json.md と scripts/check.py・science-request を同時に変える。タグ軸の初期値を変えたら app-json.md のタグの表も直す（どちらも tests/domain/skill が確かめる）。利用者のアカウントに登録されたスキルは別の写しなので、更新が必要なことを伝える
 
 ## 画面づくりの約束
 

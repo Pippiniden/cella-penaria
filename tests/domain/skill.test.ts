@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import skill from '../../.claude/skills/recipe-science-breakdown/SKILL.md?raw';
+import skill from '../../.claude/skills/recipe-science-breakdown/references/app-json.md?raw';
 import { catalog } from '../../src/data/catalog';
 import { seedTagAxes } from '../../src/data/seed';
 import { parseExchange } from '../../src/domain/exchange';
